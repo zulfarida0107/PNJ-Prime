@@ -37,4 +37,26 @@ Route::middleware(['auth'])
         // 5. Dokumen Cetak / PDF Resmi (Tab Baru, Auto-Print)
         Route::get('/cetak/laporan', [AdminRTPUController::class, 'printReport'])->name('print.laporan');
         Route::get('/cetak/invoice/{order}', [AdminRTPUController::class, 'printInvoice'])->name('print.invoice');
+
+        // =================================================================
+        // Batch 2A — 3 Menu Operasional Inti Admin RTPU
+        // =================================================================
+
+        // 6. Kurasi Produk (Frame 04, 04a, 04b)
+        Route::get('/kurasi', [AdminRTPUController::class, 'kurasi'])->name('kurasi');
+        Route::post('/kurasi/{product}/approve', [AdminRTPUController::class, 'approveKurasi'])->name('kurasi.approve');
+        Route::post('/kurasi/{product}/reject', [AdminRTPUController::class, 'rejectKurasi'])->name('kurasi.reject');
+
+        // 7. Manajemen Katalog Produk (Frame 05, 05a–05g)
+        Route::get('/katalog', [AdminRTPUController::class, 'katalog'])->name('katalog');
+        Route::post('/katalog', [AdminRTPUController::class, 'storeKatalog'])->name('katalog.store');
+        Route::match(['put', 'patch'], '/katalog/{product}', [AdminRTPUController::class, 'updateKatalog'])->name('katalog.update');
+        Route::patch('/katalog/{product}/toggle-price', [AdminRTPUController::class, 'togglePriceKatalog'])->name('katalog.toggle-price');
+        Route::patch('/katalog/{product}/toggle-status', [AdminRTPUController::class, 'toggleStatusKatalog'])->name('katalog.toggle-status');
+        Route::delete('/katalog/{product}', [AdminRTPUController::class, 'destroyKatalog'])->name('katalog.destroy');
+
+        // 8. Laporan Keuangan & Ekspor (Frame 06)
+        Route::get('/laporan-keuangan', [AdminRTPUController::class, 'laporanKeuangan'])->name('laporan-keuangan');
+        Route::get('/laporan-keuangan/export-csv', [AdminRTPUController::class, 'exportLaporanKeuanganCsv'])->name('laporan-keuangan.export-csv');
+        Route::get('/laporan/cetak', [AdminRTPUController::class, 'printReport'])->name('laporan.cetak');
     });
