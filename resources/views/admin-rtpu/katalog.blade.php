@@ -109,49 +109,51 @@
 
     {{-- Card Tabel Daftar Produk & Fasilitas --}}
     <div class="bg-white rounded-lg border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-visible">
-        {{-- Tab Sub-View + Filter Unit & Kategori --}}
-        <div class="px-5 py-4 border-b border-slate-100 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
-            <div class="flex flex-wrap items-center gap-1.5 text-[12px] tabular-nums">
-                @php
-                    $tabs = [
-                        'semua' => ['Semua Produk', $tabCounts['semua']],
-                        'barang' => ['Produk Riset (Barang)', $tabCounts['barang']],
-                        'lab' => ['Fasilitas Lab', $tabCounts['lab']],
-                        'arsip' => ['Arsip / Nonaktif', $tabCounts['arsip']],
-                    ];
-                @endphp
-                @foreach ($tabs as $tKey => [$tLabel, $tCount])
-                    <a href="{{ route('admin.rtpu.katalog', array_filter(['tab' => $tKey !== 'semua' ? $tKey : null, 'unit_id' => $selectedUnitId, 'category_id' => $selectedCategoryId, 'q' => $search])) }}"
-                       class="px-3 py-1.5 rounded-lg font-semibold transition-all active:scale-95 {{ $activeTab === $tKey ? 'bg-[#00877A] text-white shadow-xs' : 'bg-slate-50 border border-slate-200/80 text-slate-600 hover:bg-slate-100 hover:text-slate-900' }}">
-                        {{ $tLabel }} <span class="opacity-80">({{ $tCount }})</span>
-                    </a>
-                @endforeach
+        {{-- Tab Sub-View + Filter Unit & Kategori (Rapi di 1366x768 tanpa wrap janggal) --}}
+        <div class="px-5 py-3.5 border-b border-slate-100 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2.5">
+                <div class="flex flex-wrap items-center gap-1.5 text-[11.5px] tabular-nums">
+                    @php
+                        $tabs = [
+                            'semua' => ['Semua Produk', $tabCounts['semua']],
+                            'barang' => ['Produk Riset (Barang)', $tabCounts['barang']],
+                            'lab' => ['Fasilitas Lab', $tabCounts['lab']],
+                            'arsip' => ['Arsip / Nonaktif', $tabCounts['arsip']],
+                        ];
+                    @endphp
+                    @foreach ($tabs as $tKey => [$tLabel, $tCount])
+                        <a href="{{ route('admin.rtpu.katalog', array_filter(['tab' => $tKey !== 'semua' ? $tKey : null, 'unit_id' => $selectedUnitId, 'category_id' => $selectedCategoryId, 'q' => $search])) }}"
+                           class="px-2.5 py-1.5 rounded-lg font-semibold whitespace-nowrap transition-all active:scale-95 {{ $activeTab === $tKey ? 'bg-[#00877A] text-white shadow-xs' : 'bg-slate-50 border border-slate-200/80 text-slate-600 hover:bg-slate-100 hover:text-slate-900' }}">
+                            {{ $tLabel }} <span class="opacity-80">({{ $tCount }})</span>
+                        </a>
+                    @endforeach
+                </div>
+
+                <form method="GET" action="{{ route('admin.rtpu.katalog') }}" class="flex flex-wrap items-center gap-2 text-[11.5px]">
+                    @if ($activeTab !== 'semua') <input type="hidden" name="tab" value="{{ $activeTab }}"> @endif
+                    @if ($search !== '') <input type="hidden" name="q" value="{{ $search }}"> @endif
+
+                    <select name="unit_id" onchange="this.form.submit()"
+                            class="px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-slate-700 font-semibold focus:outline-none focus:border-[#00877A]">
+                        <option value="">Semua Unit Pengelola</option>
+                        @foreach ($units as $u)
+                            <option value="{{ $u->id }}" {{ (string) $selectedUnitId === (string) $u->id ? 'selected' : '' }}>{{ $u->name }}</option>
+                        @endforeach
+                    </select>
+
+                    <select name="category_id" onchange="this.form.submit()"
+                            class="px-2.5 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-slate-700 font-semibold focus:outline-none focus:border-[#00877A]">
+                        <option value="">Semua Kategori</option>
+                        @foreach ($categories as $cat)
+                            <option value="{{ $cat->id }}" {{ (string) $selectedCategoryId === (string) $cat->id ? 'selected' : '' }}>{{ $cat->name }}</option>
+                        @endforeach
+                    </select>
+
+                    @if ($activeTab !== 'semua' || $selectedUnitId || $selectedCategoryId || $search !== '')
+                        <a href="{{ route('admin.rtpu.katalog') }}" class="px-2.5 py-1.5 rounded-lg text-rose-600 hover:bg-rose-50 font-semibold whitespace-nowrap">Reset</a>
+                    @endif
+                </form>
             </div>
-
-            <form method="GET" action="{{ route('admin.rtpu.katalog') }}" class="flex flex-wrap items-center gap-2 text-[12px]">
-                @if ($activeTab !== 'semua') <input type="hidden" name="tab" value="{{ $activeTab }}"> @endif
-                @if ($search !== '') <input type="hidden" name="q" value="{{ $search }}"> @endif
-
-                <select name="unit_id" onchange="this.form.submit()"
-                        class="px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-slate-700 font-semibold focus:outline-none focus:border-[#00877A]">
-                    <option value="">Semua Unit Pengelola</option>
-                    @foreach ($units as $u)
-                        <option value="{{ $u->id }}" {{ (string) $selectedUnitId === (string) $u->id ? 'selected' : '' }}>{{ $u->name }}</option>
-                    @endforeach
-                </select>
-
-                <select name="category_id" onchange="this.form.submit()"
-                        class="px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-slate-700 font-semibold focus:outline-none focus:border-[#00877A]">
-                    <option value="">Semua Kategori</option>
-                    @foreach ($categories as $cat)
-                        <option value="{{ $cat->id }}" {{ (string) $selectedCategoryId === (string) $cat->id ? 'selected' : '' }}>{{ $cat->name }}</option>
-                    @endforeach
-                </select>
-
-                @if ($activeTab !== 'semua' || $selectedUnitId || $selectedCategoryId || $search !== '')
-                    <a href="{{ route('admin.rtpu.katalog') }}" class="px-2.5 py-1.5 rounded-lg text-rose-600 hover:bg-rose-50 font-semibold">Reset</a>
-                @endif
-            </form>
         </div>
 
         {{-- Live Search Banner --}}

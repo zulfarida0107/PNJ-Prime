@@ -426,69 +426,7 @@
     </div>
 </div>
 
-{{-- =======================================================================
-     7. MODAL INFO MODUL BATCH 2 (ANTI 404)
-     ======================================================================= --}}
-<div id="modalBatch2Info" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 backdrop-blur-[2px] p-4">
-    <div class="bg-white rounded-xl shadow-2xl border border-slate-200 w-full max-w-[440px] p-5">
-        <div class="flex items-start gap-3">
-            <div class="w-10 h-10 rounded-lg bg-[#F0FDFA] border border-[#CCFBF1] text-[#00877A] flex items-center justify-center shrink-0">
-                <svg width="20" height="20" class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></svg>
-            </div>
-            <div>
-                <div class="flex items-center gap-2">
-                    <h3 id="batch2ModalTitle" class="text-[15px] font-extrabold text-slate-900">Modul Batch 2</h3>
-                    <span class="px-2 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-bold">Batch 2</span>
-                </div>
-                <p id="batch2ModalDesc" class="mt-1.5 text-[12.5px] text-slate-600 leading-relaxed">-</p>
-            </div>
-        </div>
-        <div class="mt-5 flex items-center justify-end gap-2">
-            <a id="batch2PdfLink" href="#" target="_blank" rel="noopener noreferrer"
-               class="hidden px-3.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[12px] font-semibold">
-                Cetak Laporan PDF
-            </a>
-            <button type="button" onclick="closeModal('modalBatch2Info')"
-                    class="px-4 py-2 rounded-lg bg-[#00877A] hover:bg-[#006E63] text-white text-[12px] font-semibold transition-all active:scale-[0.98]">
-                Mengerti
-            </button>
-        </div>
-    </div>
-</div>
-
-{{-- =======================================================================
-     8. MODAL KONFIRMASI LOGOUT
-     ======================================================================= --}}
-<div id="modalLogoutConfirm" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 backdrop-blur-[2px] p-4">
-    <div class="bg-white rounded-xl shadow-2xl border border-slate-200 w-full max-w-[400px] p-5">
-        <div class="flex items-start gap-3">
-            <div class="w-10 h-10 rounded-lg bg-rose-50 border border-rose-200/80 text-rose-600 flex items-center justify-center shrink-0">
-                <svg width="20" height="20" class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
-                    <polyline points="16 17 21 12 16 7"></polyline>
-                    <line x1="21" y1="12" x2="9" y2="12"></line>
-                </svg>
-            </div>
-            <div>
-                <h3 class="text-[15px] font-extrabold text-slate-900">Keluar dari PNJ Prime?</h3>
-                <p class="mt-1 text-[12.5px] text-slate-600 leading-relaxed">
-                    Pastikan seluruh validasi pesanan dan penerbitan invoice telah tersimpan sebelum mengakhiri sesi ini.
-                </p>
-            </div>
-        </div>
-        <form method="POST" action="{{ route('logout') }}" class="mt-5 flex items-center justify-end gap-2">
-            @csrf
-            <button type="button" onclick="closeModal('modalLogoutConfirm')"
-                    class="px-3.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[12px] font-semibold transition-all active:scale-[0.98]">
-                Batal
-            </button>
-            <button type="submit"
-                    class="px-4 py-2 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-[12px] font-semibold transition-all active:scale-[0.98]">
-                Ya, Keluar
-            </button>
-        </form>
-    </div>
-</div>
+{{-- Modal Konfirmasi Keluar (Frame 11) kini dikelola terpusat di admin-rtpu/layouts/app.blade.php --}}
 
 <script>
     let rtpuInvoiceBaseSubtotal = 0;

@@ -88,6 +88,12 @@
         html.sidebar-collapsed #rtpuSidebar .sidebar-toggle-icon {
             transform: rotate(180deg);
         }
+        #rtpuSidebar .sidebar-badge-dot {
+            display: none;
+        }
+        html.sidebar-collapsed #rtpuSidebar .sidebar-badge-dot {
+            display: block;
+        }
 
         /* Tooltip saat sidebar collapsed */
         .sidebar-tooltip {
@@ -140,7 +146,7 @@
                     </button>
                 </div>
 
-                {{-- Susunan 9 Menu Utama Persis Mockup --}}
+                {{-- Susunan 9 Menu Utama Aktif 100% (11 Route Terpadu) --}}
                 @php
                     $isDashboard = request()->routeIs('admin.rtpu.dashboard', 'admin.rtpu.index');
                     $isAntrean = request()->routeIs('admin.rtpu.antrean');
@@ -151,6 +157,10 @@
                     $isKurasi = request()->routeIs('admin.rtpu.kurasi*');
                     $isKatalog = request()->routeIs('admin.rtpu.katalog*');
                     $isLaporanKeuangan = request()->routeIs('admin.rtpu.laporan-keuangan*');
+                    $isValidasiMitra = request()->routeIs('admin.rtpu.validasi-mitra*');
+                    $isPusatPesan = request()->routeIs('admin.rtpu.pusat-pesan*');
+                    $isMasterData = request()->routeIs('admin.rtpu.master-data*');
+                    $isPengaturan = request()->routeIs('admin.rtpu.pengaturan*');
                 @endphp
 
                 <nav class="px-3 pt-4 pb-3 space-y-1 text-[13px] overflow-y-auto flex-1">
@@ -182,7 +192,7 @@
                                 </svg>
                                 <span class="sidebar-label truncate">Validasi Pesanan</span>
                             </span>
-                            <span class="sidebar-badge-full flex items-center gap-1.5">
+                            <span class="sidebar-badge-full flex items-center gap-1.5 shrink-0">
                                 @if (! $isValidasiGroup && ($pendingOrdersCount ?? 0) > 0)
                                     <span class="tabular-nums min-w-[20px] h-5 px-1.5 rounded-full bg-rose-500 text-white text-[10.5px] font-bold inline-flex items-center justify-center">
                                         {{ $pendingOrdersCount }}
@@ -190,6 +200,9 @@
                                 @endif
                                 <svg width="14" height="14" id="validasiChevron" class="sidebar-chevron w-3.5 h-3.5 text-slate-400 transition-transform duration-200 {{ $isValidasiGroup ? 'rotate-180' : '' }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="6 9 12 15 18 9"/></svg>
                             </span>
+                            @if (($pendingOrdersCount ?? 0) > 0)
+                                <span class="sidebar-badge-dot absolute top-1.5 right-3 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-[#0F172A]"></span>
+                            @endif
                             <span class="sidebar-tooltip absolute left-[calc(100%+12px)] top-1/2 -translate-y-1/2 px-2.5 py-1.5 rounded-md bg-slate-900 border border-slate-700 text-white text-[11px] font-semibold whitespace-nowrap shadow-lg z-50">
                                 Validasi Pesanan ({{ $pendingOrdersCount ?? 0 }})
                             </span>
@@ -237,9 +250,10 @@
                             <span class="sidebar-label truncate">Kurasi Produk</span>
                         </span>
                         @if (($pendingCurationCount ?? 0) > 0)
-                            <span class="sidebar-badge-full tabular-nums min-w-[20px] h-5 px-1.5 rounded-full text-[10.5px] font-bold inline-flex items-center justify-center {{ $isKurasi ? 'bg-white/20 text-white' : 'bg-amber-500/90 text-white' }}">
+                            <span class="sidebar-badge-full shrink-0 tabular-nums min-w-[20px] h-5 px-1.5 rounded-full text-[10.5px] font-bold inline-flex items-center justify-center {{ $isKurasi ? 'bg-white/20 text-white' : 'bg-amber-500/90 text-white' }}">
                                 {{ $pendingCurationCount }}
                             </span>
+                            <span class="sidebar-badge-dot absolute top-1.5 right-3 w-2 h-2 rounded-full bg-amber-400 ring-2 ring-[#0F172A]"></span>
                         @endif
                         <span class="sidebar-tooltip absolute left-[calc(100%+12px)] top-1/2 -translate-y-1/2 px-2.5 py-1.5 rounded-md bg-slate-900 border border-slate-700 text-white text-[11px] font-semibold whitespace-nowrap shadow-lg z-50">
                             Kurasi Produk ({{ $pendingCurationCount ?? 0 }})
@@ -277,80 +291,76 @@
                         </span>
                     </a>
 
-                    {{-- 6. Validasi Mitra (KYC) (Batch 2B — Segera) --}}
-                    <button type="button"
-                            onclick="openBatch2Modal('Validasi Mitra (KYC)', 'Modul verifikasi legalitas badan usaha Mitra Industri B2B (KTP PIC, NPWP, dan NIB) dijadwalkan pada rilis Batch 2B.')"
-                            class="sidebar-nav-item has-tooltip relative w-full flex items-center justify-between px-3 py-2.5 rounded-lg font-medium text-slate-300 hover:bg-slate-800/80 hover:text-white transition-all active:scale-[0.98]">
+                    {{-- 6. Validasi Mitra (KYC) (Batch 2B — Aktif) --}}
+                    <a href="{{ route('admin.rtpu.validasi-mitra') }}"
+                       class="sidebar-nav-item has-tooltip relative flex items-center justify-between px-3 py-2.5 rounded-lg transition-all duration-150 active:scale-[0.98] {{ $isValidasiMitra ? 'bg-[#00A88F] text-white font-semibold shadow-sm' : 'font-medium text-slate-300 hover:bg-slate-800/80 hover:text-white' }}">
                         <span class="flex items-center gap-3 min-w-0">
-                            <svg width="16" height="16" class="w-4 h-4 shrink-0 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <svg width="16" height="16" class="w-4 h-4 shrink-0 {{ $isValidasiMitra ? 'text-white' : 'text-slate-400' }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                 <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
                                 <path d="M9 12l2 2 4-4"></path>
                             </svg>
                             <span class="sidebar-label truncate">Validasi Mitra (KYC)</span>
                         </span>
-                        <span class="sidebar-badge-full px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700/80 text-slate-400 text-[9.5px] font-bold uppercase tracking-wide">
-                            Segera
-                        </span>
+                        @if (($pendingKycCount ?? 0) > 0)
+                            <span class="sidebar-badge-full shrink-0 tabular-nums min-w-[20px] h-5 px-1.5 rounded-full text-[10.5px] font-bold inline-flex items-center justify-center {{ $isValidasiMitra ? 'bg-white/20 text-white' : 'bg-rose-500 text-white' }}">
+                                {{ $pendingKycCount }}
+                            </span>
+                            <span class="sidebar-badge-dot absolute top-1.5 right-3 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-[#0F172A]"></span>
+                        @endif
                         <span class="sidebar-tooltip absolute left-[calc(100%+12px)] top-1/2 -translate-y-1/2 px-2.5 py-1.5 rounded-md bg-slate-900 border border-slate-700 text-white text-[11px] font-semibold whitespace-nowrap shadow-lg z-50">
-                            Validasi Mitra KYC (Segera)
+                            Validasi Mitra (KYC){{ ($pendingKycCount ?? 0) > 0 ? ' (' . $pendingKycCount . ')' : '' }}
                         </span>
-                    </button>
+                    </a>
 
-                    {{-- 7. Pusat Pesan (Batch 2B — Segera) --}}
-                    <button type="button"
-                            onclick="openBatch2Modal('Pusat Pesan', 'Fitur percakapan langsung antara Admin RTPU, sivitas, dan PIC Mitra Industri B2B dijadwalkan pada rilis Batch 2B.')"
-                            class="sidebar-nav-item has-tooltip relative w-full flex items-center justify-between px-3 py-2.5 rounded-lg font-medium text-slate-300 hover:bg-slate-800/80 hover:text-white transition-all active:scale-[0.98]">
+                    {{-- 7. Pusat Pesan & Nego Ongkir B2B (Batch 2B — Aktif) --}}
+                    <a href="{{ route('admin.rtpu.pusat-pesan') }}"
+                       class="sidebar-nav-item has-tooltip relative flex items-center justify-between px-3 py-2.5 rounded-lg transition-all duration-150 active:scale-[0.98] {{ $isPusatPesan ? 'bg-[#00A88F] text-white font-semibold shadow-sm' : 'font-medium text-slate-300 hover:bg-slate-800/80 hover:text-white' }}">
                         <span class="flex items-center gap-3 min-w-0">
-                            <svg width="16" height="16" class="w-4 h-4 shrink-0 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <svg width="16" height="16" class="w-4 h-4 shrink-0 {{ $isPusatPesan ? 'text-white' : 'text-slate-400' }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                 <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
                             </svg>
                             <span class="sidebar-label truncate">Pusat Pesan</span>
                         </span>
-                        <span class="sidebar-badge-full px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700/80 text-slate-400 text-[9.5px] font-bold uppercase tracking-wide">
-                            Segera
-                        </span>
+                        @if (($pendingNegoCount ?? 0) > 0)
+                            <span class="sidebar-badge-full shrink-0 tabular-nums min-w-[20px] h-5 px-1.5 rounded-full text-[10.5px] font-bold inline-flex items-center justify-center {{ $isPusatPesan ? 'bg-white/20 text-white' : 'bg-rose-500 text-white' }}">
+                                {{ $pendingNegoCount }}
+                            </span>
+                            <span class="sidebar-badge-dot absolute top-1.5 right-3 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-[#0F172A]"></span>
+                        @endif
                         <span class="sidebar-tooltip absolute left-[calc(100%+12px)] top-1/2 -translate-y-1/2 px-2.5 py-1.5 rounded-md bg-slate-900 border border-slate-700 text-white text-[11px] font-semibold whitespace-nowrap shadow-lg z-50">
-                            Pusat Pesan (Segera)
+                            Pusat Pesan{{ ($pendingNegoCount ?? 0) > 0 ? ' (' . $pendingNegoCount . ')' : '' }}
                         </span>
-                    </button>
+                    </a>
 
-                    {{-- 8. Master Data (Batch 2B — Segera) --}}
-                    <button type="button"
-                            onclick="openBatch2Modal('Master Data', 'Pengelolaan Master Data P08 (Unit Pengelola, Kategori Baku, dan Sub-Kategori) dijadwalkan pada rilis Batch 2B.')"
-                            class="sidebar-nav-item has-tooltip relative w-full flex items-center justify-between px-3 py-2.5 rounded-lg font-medium text-slate-300 hover:bg-slate-800/80 hover:text-white transition-all active:scale-[0.98]">
+                    {{-- 8. Master Data (Batch 2B — Aktif) --}}
+                    <a href="{{ route('admin.rtpu.master-data') }}"
+                       class="sidebar-nav-item has-tooltip relative flex items-center justify-between px-3 py-2.5 rounded-lg transition-all duration-150 active:scale-[0.98] {{ $isMasterData ? 'bg-[#00A88F] text-white font-semibold shadow-sm' : 'font-medium text-slate-300 hover:bg-slate-800/80 hover:text-white' }}">
                         <span class="flex items-center gap-3 min-w-0">
-                            <svg width="16" height="16" class="w-4 h-4 shrink-0 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <svg width="16" height="16" class="w-4 h-4 shrink-0 {{ $isMasterData ? 'text-white' : 'text-slate-400' }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                 <rect x="3" y="3" width="18" height="18" rx="2"></rect>
                                 <path d="M3 9h18M9 21V9"></path>
                             </svg>
                             <span class="sidebar-label truncate">Master Data</span>
                         </span>
-                        <span class="sidebar-badge-full px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700/80 text-slate-400 text-[9.5px] font-bold uppercase tracking-wide">
-                            Segera
-                        </span>
                         <span class="sidebar-tooltip absolute left-[calc(100%+12px)] top-1/2 -translate-y-1/2 px-2.5 py-1.5 rounded-md bg-slate-900 border border-slate-700 text-white text-[11px] font-semibold whitespace-nowrap shadow-lg z-50">
-                            Master Data (Segera)
+                            Master Data
                         </span>
-                    </button>
+                    </a>
 
-                    {{-- 9. Pengaturan Admin (Batch 2B — Segera) --}}
-                    <button type="button"
-                            onclick="openBatch2Modal('Pengaturan Admin', 'Konfigurasi parameter pajak BLU, rekening penerimaan VA Mandiri, serta manajemen hak akses admin dijadwalkan pada rilis Batch 2B.')"
-                            class="sidebar-nav-item has-tooltip relative w-full flex items-center justify-between px-3 py-2.5 rounded-lg font-medium text-slate-300 hover:bg-slate-800/80 hover:text-white transition-all active:scale-[0.98]">
+                    {{-- 9. Pengaturan Admin (Batch 2B — Aktif) --}}
+                    <a href="{{ route('admin.rtpu.pengaturan') }}"
+                       class="sidebar-nav-item has-tooltip relative flex items-center justify-between px-3 py-2.5 rounded-lg transition-all duration-150 active:scale-[0.98] {{ $isPengaturan ? 'bg-[#00A88F] text-white font-semibold shadow-sm' : 'font-medium text-slate-300 hover:bg-slate-800/80 hover:text-white' }}">
                         <span class="flex items-center gap-3 min-w-0">
-                            <svg width="16" height="16" class="w-4 h-4 shrink-0 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <svg width="16" height="16" class="w-4 h-4 shrink-0 {{ $isPengaturan ? 'text-white' : 'text-slate-400' }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                                 <circle cx="12" cy="12" r="3"></circle>
                                 <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
                             </svg>
                             <span class="sidebar-label truncate">Pengaturan Admin</span>
                         </span>
-                        <span class="sidebar-badge-full px-1.5 py-0.5 rounded bg-slate-800 border border-slate-700/80 text-slate-400 text-[9.5px] font-bold uppercase tracking-wide">
-                            Segera
-                        </span>
                         <span class="sidebar-tooltip absolute left-[calc(100%+12px)] top-1/2 -translate-y-1/2 px-2.5 py-1.5 rounded-md bg-slate-900 border border-slate-700 text-white text-[11px] font-semibold whitespace-nowrap shadow-lg z-50">
-                            Pengaturan Admin (Segera)
+                            Pengaturan Admin
                         </span>
-                    </button>
+                    </a>
                 </nav>
             </div>
 
@@ -398,6 +408,10 @@
                             request()->routeIs('admin.rtpu.kurasi*') => route('admin.rtpu.kurasi'),
                             request()->routeIs('admin.rtpu.katalog*') => route('admin.rtpu.katalog'),
                             request()->routeIs('admin.rtpu.laporan-keuangan*') => route('admin.rtpu.laporan-keuangan'),
+                            request()->routeIs('admin.rtpu.validasi-mitra*') => route('admin.rtpu.validasi-mitra'),
+                            request()->routeIs('admin.rtpu.pusat-pesan*') => route('admin.rtpu.pusat-pesan'),
+                            request()->routeIs('admin.rtpu.master-data*') => route('admin.rtpu.master-data'),
+                            request()->routeIs('admin.rtpu.pengaturan*') => route('admin.rtpu.pengaturan'),
                             default => route('admin.rtpu.dashboard'),
                         };
                     @endphp
@@ -545,6 +559,60 @@
                     </div>
                 </div>
             </footer>
+        </div>
+    </div>
+
+    {{-- Modal Konfirmasi Keluar (Frame 11 — Layout Centered Persis Lampiran 11) --}}
+    <div id="modalLogoutConfirm" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 backdrop-blur-[2px] p-4">
+        <div class="relative bg-white rounded-2xl shadow-2xl border border-slate-200/90 w-full max-w-[430px] p-6 text-center">
+            {{-- Tombol Tutup Pojok Kanan Atas --}}
+            <button type="button" onclick="closeModal('modalLogoutConfirm')" aria-label="Tutup modal konfirmasi keluar"
+                    class="absolute top-4 right-4 w-8 h-8 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 flex items-center justify-center transition-colors active:scale-95">
+                <svg width="16" height="16" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="18" y1="6" x2="6" y2="18"></line>
+                    <line x1="6" y1="6" x2="18" y2="18"></line>
+                </svg>
+            </button>
+
+            {{-- Ikon Pintu Keluar Merah Muda di Tengah Atas --}}
+            <div class="w-14 h-14 mx-auto rounded-xl bg-rose-50 text-rose-600 flex items-center justify-center">
+                <svg width="24" height="24" class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+                    <polyline points="16 17 21 12 16 7"></polyline>
+                    <line x1="21" y1="12" x2="9" y2="12"></line>
+                </svg>
+            </div>
+
+            {{-- Judul & Subjudul --}}
+            <h3 class="mt-4 text-[19px] font-extrabold text-slate-900 tracking-tight">Konfirmasi Keluar</h3>
+            <p class="mt-2 text-[12.5px] text-slate-500 leading-relaxed px-1">
+                Apakah Anda yakin ingin keluar dari sesi PNJ Prime? Anda harus melakukan login ulang menggunakan SSO PNJ untuk mengakses kembali akun Anda.
+            </p>
+
+            {{-- Kotak Info Keamanan Sesi --}}
+            <div class="mt-4 p-3.5 rounded-xl bg-[#F8FAFC] border border-slate-200/80 text-left flex items-start gap-2.5">
+                <svg width="17" height="17" class="w-[17px] h-[17px] text-[#00877A] shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                    <path d="M12 8v4"></path>
+                    <path d="M12 16h.01"></path>
+                </svg>
+                <p class="text-[11.5px] text-slate-600 leading-relaxed">
+                    Sesi aktif pada browser ini akan diakhiri demi menjaga keamanan data operasional RTPU dan akun SSO Politeknik Negeri Jakarta.
+                </p>
+            </div>
+
+            {{-- 2 Tombol Sejajar 50/50 --}}
+            <form method="POST" action="{{ route('logout') }}" class="mt-6 grid grid-cols-2 gap-3">
+                @csrf
+                <button type="button" onclick="closeModal('modalLogoutConfirm')"
+                        class="w-full py-2.5 px-4 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[13px] font-bold transition-all active:scale-[0.98]">
+                    Batal
+                </button>
+                <button type="submit"
+                        class="w-full py-2.5 px-4 rounded-lg bg-[#00877A] hover:bg-[#006E63] text-white text-[13px] font-bold shadow-sm transition-all active:scale-[0.98]">
+                    Ya, Keluar
+                </button>
+            </form>
         </div>
     </div>
 

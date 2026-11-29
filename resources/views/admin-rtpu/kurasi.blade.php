@@ -109,13 +109,13 @@
     <div class="bg-white rounded-lg border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-hidden">
         {{-- Toolbar Filter --}}
         <div class="px-5 py-4 border-b border-slate-100 space-y-3">
-            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div class="space-y-2.5">
                 <div>
                     <h2 class="text-[15px] font-extrabold text-slate-900">Daftar Antrean Kurasi Produk &amp; Fasilitas</h2>
                     <p class="text-[11.5px] text-slate-500 mt-0.5">Prioritas antrean menampilkan usulan yang menunggu kurasi RTPU dan revisi terlebih dahulu.</p>
                 </div>
 
-                {{-- Pill Status Kurasi --}}
+                {{-- Pill Status Kurasi (1 baris rapi, bebas wrap janggal di 1366x768) --}}
                 <div class="flex flex-wrap items-center gap-1.5 text-[11.5px] tabular-nums">
                     @php
                         $statusPills = [
@@ -128,7 +128,7 @@
                     @endphp
                     @foreach ($statusPills as $sKey => [$sLabel, $sCount])
                         <a href="{{ route('admin.rtpu.kurasi', array_filter(['status' => $sKey !== 'semua' ? $sKey : null, 'unit_id' => $selectedUnitId, 'order_type' => $orderType !== 'semua' ? $orderType : null, 'q' => $search])) }}"
-                           class="px-3 py-1.5 rounded-lg font-semibold transition-all active:scale-95 {{ $statusFilter === $sKey ? 'bg-[#00877A] text-white shadow-xs' : 'bg-slate-50 border border-slate-200/80 text-slate-600 hover:bg-slate-100 hover:text-slate-900' }}">
+                           class="px-2.5 py-1.5 rounded-lg font-semibold whitespace-nowrap transition-all active:scale-95 {{ $statusFilter === $sKey ? 'bg-[#00877A] text-white shadow-xs' : 'bg-slate-50 border border-slate-200/80 text-slate-600 hover:bg-slate-100 hover:text-slate-900' }}">
                             {{ $sLabel }} ({{ $sCount }})
                         </a>
                     @endforeach

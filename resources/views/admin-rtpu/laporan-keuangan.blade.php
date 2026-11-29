@@ -108,8 +108,8 @@
                     <p class="text-[24px] font-extrabold text-amber-600 leading-tight mt-2 tabular-nums">
                         Rp {{ number_format($kpis['total_ppn'], 0, ',', '.') }}
                     </p>
-                    <p class="text-[11px] text-slate-500 mt-0.5 tabular-nums">
-                        PPN 11% &bull; PPh 23: <strong class="text-slate-700">Rp {{ number_format($kpis['total_pph23'], 0, ',', '.') }}</strong> &bull; e-Meterai: <strong class="text-slate-700">Rp {{ number_format($kpis['total_emeterai'], 0, ',', '.') }}</strong>
+                    <p class="text-[11px] text-slate-500 mt-1 tabular-nums leading-snug">
+                        <span class="font-semibold text-slate-600">Total PPN 11%</span> &bull; PPh 23: <strong class="text-slate-800">Rp {{ number_format($kpis['total_pph23'], 0, ',', '.') }}</strong> &bull; e-Meterai: <strong class="text-slate-800">Rp {{ number_format($kpis['total_emeterai'], 0, ',', '.') }}</strong>
                     </p>
                 </div>
                 <div class="w-10 h-10 rounded-lg bg-amber-50 border border-amber-200/80 text-amber-600 flex items-center justify-center shrink-0">
@@ -153,52 +153,55 @@
 
     {{-- Card Tabel Rincian Transaksi Keuangan --}}
     <div class="bg-white rounded-lg border border-slate-200/80 shadow-[0_1px_2px_rgba(15,23,42,0.03)] overflow-hidden">
-        {{-- Toolbar Filter Lengkap --}}
+        {{-- Toolbar Filter Lengkap (2 Baris Terpisah: Judul di Atas, Toolbar Filter 1 Baris Penuh di Bawah) --}}
         <div class="px-5 py-4 border-b border-slate-100 space-y-3">
-            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                 <div>
                     <h2 class="text-[15px] font-extrabold text-slate-900">Rincian Transaksi Keuangan BLU</h2>
                     <p class="text-[11.5px] text-slate-500 mt-0.5">Rekonsiliasi pembayaran produk riset, jasa pengujian, dan reservasi fasilitas lab PNJ.</p>
                 </div>
-
-                <form method="GET" action="{{ route('admin.rtpu.laporan-keuangan') }}" class="flex flex-wrap items-center gap-2 text-[12px]">
-                    @if ($paymentStatus !== 'semua')
-                        <input type="hidden" name="payment_status" value="{{ $paymentStatus }}">
-                    @endif
-
-                    <div class="inline-flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 tabular-nums">
-                        <span class="text-[11px] font-semibold text-slate-400">Periode:</span>
-                        <input type="date" name="start_date" value="{{ $startDate }}" aria-label="Tanggal mulai"
-                               class="bg-transparent text-[11.5px] font-semibold text-slate-700 focus:outline-none">
-                        <span class="text-slate-400">&ndash;</span>
-                        <input type="date" name="end_date" value="{{ $endDate }}" aria-label="Tanggal selesai"
-                               class="bg-transparent text-[11.5px] font-semibold text-slate-700 focus:outline-none">
-                    </div>
-
-                    <select name="segment" onchange="this.form.submit()"
-                            class="px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-slate-700 font-semibold focus:outline-none focus:border-[#00877A]">
-                        <option value="semua" {{ $segment === 'semua' ? 'selected' : '' }}>Semua Segmen</option>
-                        <option value="b2b" {{ $segment === 'b2b' ? 'selected' : '' }}>Mitra B2B</option>
-                        <option value="b2c" {{ $segment === 'b2c' ? 'selected' : '' }}>Sivitas B2C</option>
-                    </select>
-
-                    <div class="relative min-w-[190px]">
-                        <svg width="14" height="14" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                        <input id="localSearchInput" type="text" name="q" value="{{ $search }}" autocomplete="off"
-                               placeholder="Cari invoice, order, pemesan..."
-                               class="w-full pl-8 pr-3 py-1.5 text-[12px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#00877A]/15 focus:border-[#00877A] focus:bg-white">
-                    </div>
-
-                    <button type="submit"
-                            class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-[12px] font-semibold transition-all active:scale-95">
-                        Terapkan
-                    </button>
-
-                    @if ($startDate !== '' || $endDate !== '' || $segment !== 'semua' || $paymentStatus !== 'semua' || $search !== '')
-                        <a href="{{ route('admin.rtpu.laporan-keuangan') }}" class="px-2.5 py-1.5 rounded-lg text-rose-600 hover:bg-rose-50 font-semibold">Reset</a>
-                    @endif
-                </form>
+                <span class="text-[11px] font-semibold text-slate-400 tabular-nums shrink-0">
+                    Total PPN 11%: <strong class="text-slate-700">Rp {{ number_format($kpis['total_ppn'], 0, ',', '.') }}</strong> &bull; PPh 23: <strong class="text-slate-700">Rp {{ number_format($kpis['total_pph23'], 0, ',', '.') }}</strong>
+                </span>
             </div>
+
+            <form method="GET" action="{{ route('admin.rtpu.laporan-keuangan') }}" class="flex flex-wrap lg:flex-nowrap items-center gap-2 pt-3 border-t border-slate-100 text-[12px]">
+                @if ($paymentStatus !== 'semua')
+                    <input type="hidden" name="payment_status" value="{{ $paymentStatus }}">
+                @endif
+
+                <div class="inline-flex items-center gap-1.5 bg-slate-50 border border-slate-200 rounded-lg px-2.5 py-1.5 tabular-nums shrink-0">
+                    <span class="text-[11px] font-semibold text-slate-400">Periode:</span>
+                    <input type="date" name="start_date" value="{{ $startDate }}" aria-label="Tanggal mulai"
+                           class="bg-transparent text-[11.5px] font-semibold text-slate-700 focus:outline-none w-[112px]">
+                    <span class="text-slate-400">&ndash;</span>
+                    <input type="date" name="end_date" value="{{ $endDate }}" aria-label="Tanggal selesai"
+                           class="bg-transparent text-[11.5px] font-semibold text-slate-700 focus:outline-none w-[112px]">
+                </div>
+
+                <select name="segment" onchange="this.form.submit()"
+                        class="px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-slate-700 font-semibold focus:outline-none focus:border-[#00877A] shrink-0">
+                    <option value="semua" {{ $segment === 'semua' ? 'selected' : '' }}>Semua Segmen</option>
+                    <option value="b2b" {{ $segment === 'b2b' ? 'selected' : '' }}>Mitra B2B</option>
+                    <option value="b2c" {{ $segment === 'b2c' ? 'selected' : '' }}>Sivitas B2C</option>
+                </select>
+
+                <div class="relative flex-1 min-w-[180px]">
+                    <svg width="14" height="14" class="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                    <input id="localSearchInput" type="text" name="q" value="{{ $search }}" autocomplete="off"
+                           placeholder="Cari invoice, order, pemesan..."
+                           class="w-full pl-8 pr-3 py-1.5 text-[12px] bg-slate-50 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#00877A]/15 focus:border-[#00877A] focus:bg-white">
+                </div>
+
+                <button type="submit"
+                        class="px-3.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-[12px] font-semibold transition-all active:scale-95 shrink-0 whitespace-nowrap">
+                    Terapkan
+                </button>
+
+                @if ($startDate !== '' || $endDate !== '' || $segment !== 'semua' || $paymentStatus !== 'semua' || $search !== '')
+                    <a href="{{ route('admin.rtpu.laporan-keuangan') }}" class="px-2.5 py-1.5 rounded-lg text-rose-600 hover:bg-rose-50 font-semibold shrink-0 whitespace-nowrap">Reset</a>
+                @endif
+            </form>
         </div>
 
         {{-- Live Search Banner --}}
