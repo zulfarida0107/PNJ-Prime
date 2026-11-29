@@ -190,9 +190,12 @@
 
     $currentSearch = $searchQuery ?? request()->query('q', '');
     $searchPlaceholder = trim($__env->yieldContent('search_placeholder', 'Cari pesanan, produk, unit, atau invoice...'));
-    $searchTargetUrl = Route::currentRouteName() === 'b2b.katalog'
-        ? route('b2b.katalog')
-        : (Route::currentRouteName() === 'b2b.dashboard' ? route('b2b.dashboard') : route('b2b.katalog'));
+    $searchTargetUrl = match (Route::currentRouteName()) {
+        'b2b.katalog' => route('b2b.katalog'),
+        'b2b.dashboard' => route('b2b.dashboard'),
+        'b2b.pesanan.index' => route('b2b.pesanan.index'),
+        default => route('b2b.katalog'),
+    };
 @endphp
 
 <div class="flex min-h-screen">
@@ -323,10 +326,10 @@
                 <span class="sidebar-label flex-1 truncate">Sewa Fasilitas Lab</span>
             </a>
 
-            <a href="{{ route('b2b.dashboard') }}#daftar-pesanan"
+            <a href="{{ route('b2b.pesanan.index') }}"
                data-tooltip="Status Pesanan"
                class="sidebar-tooltip-trigger sidebar-nav-link flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] transition-all duration-150 {{ $menuAktif === 'pesanan' ? $navAktifClass : $navBiasaClass }}">
-                <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <svg width="16" height="16" class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/>
                     <rect x="9" y="3" width="6" height="4" rx="1"/>
                     <path d="m9 14 2 2 4-4"/>

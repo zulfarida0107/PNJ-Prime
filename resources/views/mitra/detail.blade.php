@@ -319,14 +319,36 @@
 
                 {{-- Primary CTA Button by Order Type --}}
                 <div class="space-y-2 pt-1">
-                    <button type="button"
-                            id="b2b-open-order-preview"
-                            class="flex w-full items-center justify-center gap-2 rounded-lg bg-[#00998a] px-4 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-[#007d71] active:scale-95">
-                        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-                            <path d="M5 12h14M13 6l6 6-6 6"/>
-                        </svg>
-                        {{ $meta['cta'] }}
-                    </button>
+                    @if ($product->order_type === 'ready_stock')
+                        <a href="{{ route('b2b.checkout.ready-stock', ['product' => $product->id, 'qty' => 1]) }}"
+                           id="b2b-proceed-checkout-btn"
+                           data-base-url="{{ route('b2b.checkout.ready-stock', $product->id) }}"
+                           class="flex w-full items-center justify-center gap-2 rounded-lg bg-[#00998a] px-4 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-[#007d71] active:scale-95">
+                            <svg width="16" height="16" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                                <path d="M5 12h14M13 6l6 6-6 6"/>
+                            </svg>
+                            {{ $meta['cta'] }}
+                        </a>
+                    @elseif ($product->order_type === 'pre_order')
+                        <a href="{{ route('b2b.checkout.pre-order', ['product' => $product->id, 'qty' => 1]) }}"
+                           id="b2b-proceed-checkout-btn"
+                           data-base-url="{{ route('b2b.checkout.pre-order', $product->id) }}"
+                           class="flex w-full items-center justify-center gap-2 rounded-lg bg-[#00998a] px-4 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-[#007d71] active:scale-95">
+                            <svg width="16" height="16" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                                <path d="M5 12h14M13 6l6 6-6 6"/>
+                            </svg>
+                            {{ $meta['cta'] }}
+                        </a>
+                    @else
+                        <button type="button"
+                                id="b2b-open-order-preview"
+                                class="flex w-full items-center justify-center gap-2 rounded-lg bg-[#00998a] px-4 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-[#007d71] active:scale-95">
+                            <svg width="16" height="16" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                                <path d="M5 12h14M13 6l6 6-6 6"/>
+                            </svg>
+                            {{ $meta['cta'] }}
+                        </button>
+                    @endif
                     <p class="text-center text-[11px] text-slate-400">
                         Menuju formulir pengajuan &amp; checkout B2B (skema 100% Lunas)
                     </p>
@@ -492,6 +514,14 @@
 
             if (modalQtyLabel) modalQtyLabel.textContent = String(qty);
             if (modalTotalLabel) modalTotalLabel.textContent = formatIdr(grandTotal);
+
+            const proceedBtn = document.getElementById('b2b-proceed-checkout-btn');
+            if (proceedBtn) {
+                const baseUrl = proceedBtn.getAttribute('data-base-url');
+                if (baseUrl) {
+                    proceedBtn.setAttribute('href', baseUrl + '?qty=' + qty);
+                }
+            }
         }
 
         if (decBtn) {
