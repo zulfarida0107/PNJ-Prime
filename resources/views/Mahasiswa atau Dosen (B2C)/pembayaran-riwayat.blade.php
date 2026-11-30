@@ -5,10 +5,31 @@
 
 @section('content')
 <div class="space-y-4">
+    {{-- Kop Cetak Resmi (Hanya tampil saat Print / Save as PDF) --}}
+    <div class="hidden print:flex items-center justify-between border-b-2 border-slate-900 pb-3 mb-4 print-avoid-break">
+        <div class="flex items-center gap-3">
+            <div class="flex h-11 w-11 items-center justify-center rounded-lg border-2 border-[#00877A] bg-[#F0FDFB] text-center leading-tight">
+                <div>
+                    <p class="text-xs font-extrabold text-[#00877A]">PNJ</p>
+                    <p class="text-[7px] font-bold tracking-wider text-[#006E63]">PRIME</p>
+                </div>
+            </div>
+            <div>
+                <p class="text-[9px] font-bold tracking-wider text-slate-500 uppercase">Badan Layanan Umum &bull; Politeknik Negeri Jakarta</p>
+                <h2 class="text-sm font-extrabold text-slate-900">REKAP RIWAYAT PEMBAYARAN SIVITAS PNJ</h2>
+                <p class="text-[10px] text-slate-500">Pemilik Akun: {{ $portalUser->name ?? 'Sivitas PNJ' }} ({{ $portalUser->nim_nip ?? '-' }})</p>
+            </div>
+        </div>
+        <div class="text-right text-[10px] text-slate-600 tabular-nums">
+            <p>Dicetak: <strong>{{ now()->translatedFormat('d M Y, H:i') }} WIB</strong></p>
+            <p>Total Lunas: <strong>Rp {{ number_format((float) $totalPaidAmount, 0, ',', '.') }}</strong></p>
+        </div>
+    </div>
+
     {{-- Breadcrumb & Header --}}
     <div class="flex flex-wrap items-end justify-between gap-3">
         <div>
-            <nav class="flex items-center gap-1.5 text-[11px] font-medium text-slate-400">
+            <nav class="no-print flex items-center gap-1.5 text-[11px] font-medium text-slate-400">
                 <a href="{{ url('/dashboard-mahasiswa') }}" class="hover:text-[#00877A]">Beranda</a>
                 <span>&rsaquo;</span>
                 <a href="{{ route('b2c.pembayaran') }}" class="hover:text-[#00877A]">Pembayaran &amp; Tagihan</a>
@@ -19,14 +40,25 @@
             <p class="text-xs text-slate-500">Daftar riwayat transaksi lunas &amp; status tagihan BLU PNJ Anda.</p>
         </div>
 
-        <div class="rounded-lg border border-slate-200/80 bg-white px-3.5 py-2 text-right shadow-xs">
-            <p class="text-[10px] font-semibold text-slate-400 uppercase">Total Transaksi Lunas</p>
-            <p class="tabular-nums text-sm font-extrabold text-[#00877A]">Rp {{ number_format((float) $totalPaidAmount, 0, ',', '.') }}</p>
+        <div class="flex items-center gap-2.5">
+            <button type="button" onclick="window.print()"
+                    class="no-print inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 shadow-xs transition-all hover:border-[#00877A] hover:text-[#00877A] active:scale-95">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="6 9 6 2 18 2 18 9" />
+                    <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" />
+                    <rect x="6" y="14" width="12" height="8" />
+                </svg>
+                <span>Cetak Riwayat</span>
+            </button>
+            <div class="print-avoid-break rounded-lg border border-slate-200/80 bg-white px-3.5 py-2 text-right shadow-xs">
+                <p class="text-[10px] font-semibold text-slate-400 uppercase">Total Transaksi Lunas</p>
+                <p class="tabular-nums text-sm font-extrabold text-[#00877A]">Rp {{ number_format((float) $totalPaidAmount, 0, ',', '.') }}</p>
+            </div>
         </div>
     </div>
 
     {{-- Tab Bar + Search & Filter Metode --}}
-    <div class="flex flex-wrap items-center justify-between gap-3">
+    <div class="no-print flex flex-wrap items-center justify-between gap-3">
         <div class="flex items-center gap-2">
             <a href="{{ route('b2c.pembayaran') }}"
                class="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-600 transition-all hover:border-[#00877A] hover:text-[#00877A] active:scale-95">
@@ -75,7 +107,7 @@
                             <th class="px-4 py-3">Metode Pembayaran</th>
                             <th class="px-4 py-3 text-right">Nominal (100%)</th>
                             <th class="px-4 py-3 text-center">Status</th>
-                            <th class="px-4 py-3 text-right">Aksi</th>
+                            <th class="no-print px-4 py-3 text-right">Aksi</th>
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-slate-100">
@@ -120,14 +152,14 @@
                                         </span>
                                     @endif
                                 </td>
-                                <td class="px-4 py-3.5 text-right">
+                                <td class="no-print px-4 py-3.5 text-right">
                                     @if ($ord)
                                         <div class="inline-flex items-center gap-1.5">
-                                            <a href="{{ route('b2c.pesanan.show', $ord) }}"
+                                            <a href="{{ route('b2c.pesanan.show', ['order' => $ord->id]) }}"
                                                class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 transition-all hover:border-[#00877A] hover:text-[#00877A] active:scale-95">
                                                 Lihat Detail
                                             </a>
-                                            <a href="{{ route('b2c.pesanan.show', $ord) }}"
+                                            <a href="{{ route('b2c.pesanan.show', ['order' => $ord->id]) }}"
                                                class="inline-flex items-center gap-1 rounded-lg bg-[#00877A]/10 px-2.5 py-1.5 text-[11px] font-bold text-[#00877A] transition-all hover:bg-[#00877A] hover:text-white active:scale-95">
                                                 E-Nota
                                             </a>
@@ -140,7 +172,7 @@
                 </table>
             </div>
 
-            <div class="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 px-4 py-2.5 text-xs text-slate-500">
+            <div class="no-print flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 px-4 py-2.5 text-xs text-slate-500">
                 <span class="tabular-nums">Menampilkan {{ $invoices->firstItem() }}–{{ $invoices->lastItem() }} dari {{ $invoices->total() }} riwayat transaksi</span>
                 <div>{{ $invoices->onEachSide(1)->links() }}</div>
             </div>

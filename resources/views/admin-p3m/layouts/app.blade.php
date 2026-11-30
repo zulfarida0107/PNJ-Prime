@@ -114,6 +114,73 @@
         ::-webkit-scrollbar-track { background: transparent; }
         ::-webkit-scrollbar-thumb { background: #CBD5E1; border-radius: 9999px; }
         ::-webkit-scrollbar-thumb:hover { background: #94A3B8; }
+
+        /* Pengaturan Cetak PDF (@media print) Modul Admin P3M */
+        @page {
+            size: A4 portrait;
+            margin: 12mm;
+        }
+        @media print {
+            * {
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+            html,
+            body {
+                width: 100% !important;
+                max-width: 100% !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                background: #FFFFFF !important;
+                overflow: visible !important;
+            }
+            #p3mSidebar,
+            header,
+            .no-print,
+            [role="dialog"],
+            .fixed.inset-0 {
+                display: none !important;
+            }
+            .min-h-screen {
+                display: block !important;
+                min-height: auto !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                overflow: visible !important;
+            }
+            main {
+                width: 100% !important;
+                max-width: 100% !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                overflow: visible !important;
+            }
+            .overflow-x-auto,
+            .overflow-hidden {
+                overflow: visible !important;
+            }
+            .shadow-xs,
+            .shadow-sm,
+            .shadow-md,
+            .shadow-lg {
+                box-shadow: none !important;
+            }
+            table {
+                width: 100% !important;
+                border-collapse: collapse !important;
+            }
+            thead {
+                display: table-header-group !important;
+            }
+            tfoot {
+                display: table-footer-group !important;
+            }
+            tr,
+            .print-avoid-break {
+                break-inside: avoid !important;
+                page-break-inside: avoid !important;
+            }
+        }
     </style>
     @stack('styles')
 </head>

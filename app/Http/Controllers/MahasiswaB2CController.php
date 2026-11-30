@@ -517,20 +517,31 @@ class MahasiswaB2CController extends Controller
     /**
      * Halaman 07 & Modal 07a: Detail Pesanan & Pembayaran + QR Pass Akses Lab.
      */
-    public function showOrder(Order $order): View
+    public function showOrder(string $order): View
     {
         $portalUser = $this->resolvePortalUser();
 
-        if ($order->user_id !== $portalUser->id || $order->segment !== 'b2c') {
-            abort(403, 'Anda tidak memiliki akses ke pesanan ini.');
-        }
+        $resolvedOrder = Order::with(['items.product.unit', 'items.product.category', 'invoice', 'user'])
+            ->where('user_id', $portalUser->id)
+            ->where('segment', 'b2c')
+            ->where(function ($q) use ($order) {
+                if (ctype_digit($order)) {
+                    $q->where('id', (int) $order)
+                        ->orWhere('order_code', $order);
+                } else {
+                    $q->where('order_code', $order);
+                }
+            })
+            ->first();
 
-        $order->load(['items.product.unit', 'items.product.category', 'invoice', 'user']);
+        if (! $resolvedOrder) {
+            abort(404, 'Pesanan tidak ditemukan atau Anda tidak memiliki akses ke pesanan ini.');
+        }
 
         return view('Mahasiswa atau Dosen (B2C).pesanan-detail', array_merge(
             $this->sharedLayoutData($portalUser),
             [
-                'order' => $order,
+                'order' => $resolvedOrder,
             ]
         ));
     }

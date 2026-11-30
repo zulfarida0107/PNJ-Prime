@@ -18,7 +18,7 @@
             </p>
         </div>
 
-        <div class="flex items-center gap-2">
+        <div class="no-print flex items-center gap-2">
             <a href="{{ route('admin.p3m.export', ['scope' => 'all']) }}"
                class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white hover:bg-slate-50 border border-slate-200/80 text-[12px] font-semibold text-slate-700 transition-all active:scale-95">
                 <svg class="w-3.5 h-3.5 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
@@ -32,7 +32,7 @@
     </div>
 
     {{-- 4 KPI Ringkas --}}
-    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+    <div class="print-avoid-break grid grid-cols-2 lg:grid-cols-4 gap-3.5">
         <div class="bg-white rounded-lg border border-slate-200/80 p-3.5 flex items-center justify-between transition-all duration-300 hover:-translate-y-1 hover:shadow-lg">
             <div>
                 <p class="text-[11px] font-semibold text-slate-500">Total Usulan</p>
@@ -74,7 +74,7 @@
     {{-- Panel Tabel Pemantauan --}}
     <div class="bg-white rounded-lg border border-slate-200/80 overflow-hidden">
         {{-- Filter Bar --}}
-        <div class="px-4 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+        <div class="no-print px-4 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
             <div class="flex items-center gap-1.5 flex-wrap text-[12px]">
                 @php
                     $statusTabs = [

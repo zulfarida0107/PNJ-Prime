@@ -25,7 +25,7 @@
             </div>
             <a href="{{ route('admin.p3m.print', array_filter(['scope' => 'ringkasan', 'q' => $search])) }}"
                target="_blank" rel="noopener noreferrer"
-               class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200/80 text-[12px] font-semibold text-slate-700 transition-all active:scale-95">
+               class="no-print inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200/80 text-[12px] font-semibold text-slate-700 transition-all active:scale-95">
                 <svg class="w-3.5 h-3.5 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
                 <span>Cetak Ringkasan</span>
             </a>
@@ -33,7 +33,7 @@
     </div>
 
     {{-- 4 KPI Cards Compact --}}
-    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+    <div class="print-avoid-break grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
         {{-- Card 1 --}}
         <div class="bg-white rounded-lg border border-slate-200/80 p-4 transition-all duration-300 hover:-translate-y-1 hover:shadow-lg">
             <div class="flex items-start justify-between">
@@ -137,7 +137,7 @@
                     $tabs = [
                         'semua' => 'Semua',
                         'diajukan' => 'Diajukan',
-                        'revisi' => 'Perlu Revisi',
+                        'revisi' => 'Ditolak / Revisi',
                         'disetujui' => 'Disetujui',
                     ];
                 @endphp
@@ -145,7 +145,7 @@
                     <a href="{{ route('admin.p3m.dashboard', array_filter(['tab' => $key, 'q' => $search])) }}"
                        class="pb-2.5 font-semibold whitespace-nowrap border-b-2 transition-colors inline-flex items-center gap-1.5 {{ $activeTab === $key ? 'border-[#0F766E] text-slate-900' : 'border-transparent text-slate-500 hover:text-slate-800' }}">
                         <span>{{ $label }}</span>
-                        @if ($key === 'revisi' && $revisionCount > 0)
+                        @if ($key === 'revisi' && ($revisionCount + $rejectedCount) > 0)
                             <span class="w-1.5 h-1.5 rounded-full bg-rose-500"></span>
                         @endif
                     </a>

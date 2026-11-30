@@ -178,17 +178,22 @@
 
                         @php
                             $detailUrl = $order->order_type === 'pre_order'
-                                ? route('b2c.preorder.show', $order)
-                                : route('b2c.pesanan.show', $order);
+                                ? route('b2c.preorder.show', ['order' => $order->id])
+                                : route('b2c.pesanan.show', ['order' => $order->id]);
                             $payUrl = match ($order->order_type) {
-                                'pre_order' => route('b2c.preorder.pembayaran', $order),
-                                'ready_stock' => route('b2c.ready-stock.pembayaran', $order),
+                                'pre_order' => route('b2c.preorder.pembayaran', ['order' => $order->id]),
+                                'ready_stock' => route('b2c.ready-stock.pembayaran', ['order' => $order->id]),
                                 default => route('b2c.pembayaran'),
+                            };
+                            $primaryActionLabel = match ($order->order_type) {
+                                'lab_reservation' => 'Lacak & QR Pass',
+                                'pre_order' => 'Lacak Pre-Order',
+                                default => 'Lacak Pesanan',
                             };
                         @endphp
                         <div class="flex items-center gap-2">
                             @if ($order->status === 'menunggu_pembayaran')
-                                <form action="{{ route('b2c.pesanan.batal', $order) }}" method="POST"
+                                <form action="{{ route('b2c.pesanan.batal', ['order' => $order->id]) }}" method="POST"
                                       onsubmit="return confirm('Batalkan pesanan {{ $order->order_code }}?')">
                                     @csrf
                                     <button type="submit"
@@ -213,7 +218,7 @@
                                 </a>
                                 <a href="{{ $detailUrl }}"
                                    class="inline-flex items-center gap-1.5 rounded-lg bg-[#00877A] px-3.5 py-1.5 text-xs font-bold text-white shadow-xs transition-all hover:bg-[#006E63] active:scale-95">
-                                    {{ $order->order_type === 'pre_order' ? 'Lacak Pre-Order' : ($order->status === 'selesai' ? 'Lihat Nota & QR Pass' : 'Lacak & QR Pass') }}
+                                    {{ $primaryActionLabel }}
                                 </a>
                             @endif
                         </div>

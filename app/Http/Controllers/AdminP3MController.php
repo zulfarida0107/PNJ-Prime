@@ -88,7 +88,7 @@ class AdminP3MController extends Controller
         if ($tab === 'diajukan') {
             $query->whereIn('status', ['menunggu_kurasi_rtpu', 'menunggu_sk_pimpinan', 'draft']);
         } elseif ($tab === 'revisi') {
-            $query->where('status', 'revisi');
+            $query->whereIn('status', ['revisi', 'ditolak']);
         } elseif ($tab === 'disetujui') {
             $query->where('status', 'tayang');
         }
@@ -643,7 +643,7 @@ class AdminP3MController extends Controller
 
         return response()->streamDownload(function () use ($products) {
             $handle = fopen('php://output', 'w');
-            // UTF-8 BOM agar Excel membaca karakter dengan benar
+            // UTF-8 BOM + pemisah titik koma (;) agar Excel / WPS Office regional Indonesia otomatis memecah kolom
             fwrite($handle, "\xEF\xBB\xBF");
             fputcsv($handle, [
                 'Kode Pengajuan',
@@ -659,7 +659,7 @@ class AdminP3MController extends Controller
                 'Status',
                 'Catatan Kurasi',
                 'Terakhir Diperbarui',
-            ]);
+            ], ';');
 
             foreach ($products as $item) {
                 fputcsv($handle, [
@@ -676,7 +676,7 @@ class AdminP3MController extends Controller
                     $item->status,
                     $item->curation_notes ?? '-',
                     optional($item->updated_at)->format('Y-m-d H:i'),
-                ]);
+                ], ';');
             }
 
             fclose($handle);

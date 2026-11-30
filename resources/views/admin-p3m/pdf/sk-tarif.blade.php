@@ -12,11 +12,13 @@
     <style>
         @page {
             size: A4 portrait;
-            margin: 18mm;
+            margin: 12mm;
         }
 
         * {
             box-sizing: border-box;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
         }
 
         body {
@@ -332,7 +334,20 @@
             justify-content: space-between;
             align-items: flex-end;
             margin-top: 24px;
+            break-inside: avoid;
             page-break-inside: avoid;
+        }
+
+        .letterhead,
+        .sk-title-block,
+        .verification-box,
+        tr {
+            break-inside: avoid;
+            page-break-inside: avoid;
+        }
+
+        thead {
+            display: table-header-group;
         }
 
         .verification-box {
@@ -369,18 +384,42 @@
         }
 
         @media print {
-            body {
-                background: #FFFFFF;
-                padding: 0;
+            * {
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
             }
-            .screen-toolbar {
+            html,
+            body {
+                width: 100% !important;
+                max-width: 100% !important;
+                background: #FFFFFF !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                overflow: visible !important;
+            }
+            .screen-toolbar,
+            .no-print {
                 display: none !important;
             }
             .sheet {
-                box-shadow: none;
-                padding: 0;
-                max-width: none;
-                min-height: auto;
+                width: 100% !important;
+                max-width: 100% !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                min-height: auto !important;
+                box-shadow: none !important;
+                overflow: visible !important;
+            }
+            thead {
+                display: table-header-group !important;
+            }
+            tr,
+            .signature-section,
+            .letterhead,
+            .sk-title-block,
+            .verification-box {
+                break-inside: avoid !important;
+                page-break-inside: avoid !important;
             }
         }
     </style>

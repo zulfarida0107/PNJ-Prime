@@ -18,7 +18,7 @@
             </p>
         </div>
 
-        <div class="flex items-center gap-2">
+        <div class="no-print flex items-center gap-2">
             <a href="{{ route('admin.p3m.print', array_filter(['scope' => 'riwayat', 'unit_id' => $selectedUnitId, 'q' => $search])) }}"
                target="_blank" rel="noopener noreferrer"
                class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-white hover:bg-slate-50 border border-slate-200/80 text-[12px] font-semibold text-slate-700 transition-all active:scale-95">
@@ -34,7 +34,7 @@
     </div>
 
     {{-- 4 KPI Arsip --}}
-    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+    <div class="print-avoid-break grid grid-cols-2 lg:grid-cols-4 gap-3.5">
         <div class="bg-white rounded-lg border border-slate-200/80 p-3.5 flex items-center justify-between transition-all duration-300 hover:-translate-y-1 hover:shadow-lg">
             <div>
                 <p class="text-[11px] font-semibold text-slate-500">Total Arsip Pengajuan</p>
@@ -75,7 +75,7 @@
 
     {{-- Panel Tabel Riwayat --}}
     <div class="bg-white rounded-lg border border-slate-200/80 overflow-hidden">
-        <div class="px-4 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
+        <div class="no-print px-4 py-3 border-b border-slate-100 flex flex-wrap items-center justify-between gap-3">
             <div class="flex items-center gap-1.5 flex-wrap text-[12px]">
                 @php
                     $archiveTabs = [
@@ -125,7 +125,7 @@
                         <th class="px-4 py-2.5">Tanggal Selesai</th>
                         <th class="px-4 py-2.5">Keputusan Akhir RTPU</th>
                         <th class="px-4 py-2.5">Nomor SK Tarif / Katalog</th>
-                        <th class="px-4 py-2.5 text-right">Aksi</th>
+                        <th class="no-print px-4 py-2.5 text-right">Aksi</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100 text-[12px]">
@@ -192,7 +192,7 @@
                                     <span class="text-slate-400 italic text-[11px]">- ({{ $item->status === 'draft' ? 'Belum Diajukan' : 'Dibatalkan Pengusul' }})</span>
                                 @endif
                             </td>
-                            <td class="px-4 py-3 text-right whitespace-nowrap">
+                            <td class="no-print px-4 py-3 text-right whitespace-nowrap">
                                 <button type="button" onclick='openProductModal(@json($payload))'
                                         class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200/90 bg-white hover:bg-slate-50 text-slate-700 text-[11.5px] font-semibold transition-all active:scale-95">
                                     <span>Lihat Detail Arsip</span>
@@ -229,14 +229,14 @@
             </div>
         </div>
 
-        <div class="px-4 py-3 border-t border-slate-100 bg-slate-50/50 flex items-center justify-between text-[11.5px] text-slate-500 tabular-nums">
+        <div class="no-print px-4 py-3 border-t border-slate-100 bg-slate-50/50 flex items-center justify-between text-[11.5px] text-slate-500 tabular-nums">
             <span>Menampilkan {{ $archives->firstItem() ?? 0 }} - {{ $archives->lastItem() ?? 0 }} dari {{ $archives->total() }} riwayat pengajuan</span>
             <div>{{ $archives->links() }}</div>
         </div>
     </div>
 
     {{-- Banner Legalitas Arsip --}}
-    <div class="bg-white border border-slate-200/80 rounded-lg px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 transition-all duration-300 hover:-translate-y-1 hover:shadow-lg">
+    <div class="print-avoid-break bg-white border border-slate-200/80 rounded-lg px-4 py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 transition-all duration-300 hover:-translate-y-1 hover:shadow-lg">
         <div class="flex items-start gap-2.5 text-[12px]">
             <div class="w-6 h-6 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center shrink-0 mt-0.5">&check;</div>
             <div>

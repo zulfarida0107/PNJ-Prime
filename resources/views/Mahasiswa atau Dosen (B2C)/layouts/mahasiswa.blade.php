@@ -52,12 +52,75 @@
             padding-left: 0.5rem;
             padding-right: 0.5rem;
         }
+        @page {
+            size: A4 portrait;
+            margin: 12mm;
+        }
         @media print {
-            aside, header, .no-print {
+            * {
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
+            }
+            html,
+            body {
+                width: 100% !important;
+                max-width: 100% !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                background: #FFFFFF !important;
+                overflow: visible !important;
+            }
+            #b2c-sidebar,
+            #b2c-sidebar-overlay,
+            #b2c-logout-modal,
+            header,
+            footer,
+            .no-print {
                 display: none !important;
             }
+            .min-h-screen {
+                display: block !important;
+                min-height: auto !important;
+                width: 100% !important;
+                max-width: 100% !important;
+                overflow: visible !important;
+            }
             main {
+                width: 100% !important;
+                max-width: 100% !important;
+                margin: 0 !important;
                 padding: 0 !important;
+                overflow: visible !important;
+            }
+            .overflow-x-auto,
+            .overflow-hidden {
+                overflow: visible !important;
+            }
+            .sticky {
+                position: static !important;
+            }
+            .shadow-xs,
+            .shadow-sm,
+            .shadow-md,
+            .shadow-lg,
+            .shadow-xl,
+            .shadow-2xl {
+                box-shadow: none !important;
+            }
+            table {
+                width: 100% !important;
+                border-collapse: collapse !important;
+            }
+            thead {
+                display: table-header-group !important;
+            }
+            tfoot {
+                display: table-footer-group !important;
+            }
+            tr,
+            .print-avoid-break {
+                break-inside: avoid !important;
+                page-break-inside: avoid !important;
             }
         }
     </style>

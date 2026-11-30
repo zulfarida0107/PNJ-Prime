@@ -28,10 +28,31 @@
 @endphp
 
 <div class="space-y-4">
+    {{-- Kop Cetak Resmi (Hanya tampil saat Print / Save as PDF) --}}
+    <div class="hidden print:flex items-center justify-between border-b-2 border-slate-900 pb-3 mb-4 print-avoid-break">
+        <div class="flex items-center gap-3">
+            <div class="flex h-12 w-12 items-center justify-center rounded-lg border-2 border-[#00877A] bg-[#F0FDFB] text-center leading-tight">
+                <div>
+                    <p class="text-sm font-extrabold text-[#00877A]">PNJ</p>
+                    <p class="text-[8px] font-bold tracking-wider text-[#006E63]">PRIME</p>
+                </div>
+            </div>
+            <div>
+                <p class="text-[9px] font-bold tracking-wider text-slate-500 uppercase">Badan Layanan Umum &bull; Politeknik Negeri Jakarta</p>
+                <h2 class="text-base font-extrabold text-slate-900">{{ $state === 'B' ? 'E-INVOICE TAGIHAN RESMI PRE-ORDER' : 'E-NOTA & BUKTI PRE-ORDER RESMI UPA-RTPU' }}</h2>
+                <p class="text-[10px] text-slate-500">Jl. Prof. Dr. G.A. Siwabessy, Kampus Baru UI, Depok 16425 &bull; www.pnj.ac.id</p>
+            </div>
+        </div>
+        <div class="text-right text-[10px] text-slate-600 tabular-nums">
+            <p>Dicetak: <strong>{{ now()->translatedFormat('d M Y, H:i') }} WIB</strong></p>
+            <p>No. Invoice: <strong>{{ $invNumber }}</strong></p>
+        </div>
+    </div>
+
     {{-- Breadcrumb & Header --}}
     <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
-            <nav class="flex items-center gap-1.5 text-[11px] font-medium text-slate-400">
+            <nav class="no-print flex items-center gap-1.5 text-[11px] font-medium text-slate-400">
                 <a href="{{ url('/dashboard-mahasiswa') }}" class="hover:text-[#00877A]">Beranda</a>
                 <span>&rsaquo;</span>
                 <a href="{{ route('b2c.pesanan') }}" class="hover:text-[#00877A]">Pesanan Saya</a>
@@ -40,7 +61,7 @@
             </nav>
             <div class="mt-1 flex items-center gap-2.5">
                 <a href="{{ route('b2c.pesanan') }}"
-                   class="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:border-[#00877A] hover:text-[#00877A] active:scale-95"
+                   class="no-print flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 hover:border-[#00877A] hover:text-[#00877A] active:scale-95"
                    aria-label="Kembali">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M19 12H5M12 19l-7-7 7-7" />
@@ -53,7 +74,7 @@
             </div>
         </div>
 
-        <span class="inline-flex items-center gap-1.5 rounded-full border border-[#00877A]/25 bg-[#00877A]/10 px-3 py-1 text-[11px] font-semibold text-[#00877A]">
+        <span class="no-print inline-flex items-center gap-1.5 rounded-full border border-[#00877A]/25 bg-[#00877A]/10 px-3 py-1 text-[11px] font-semibold text-[#00877A]">
             <span class="h-2 w-2 rounded-full bg-[#00877A]"></span>
             Sinkronisasi Layanan Lab RTPU Aktif
         </span>
@@ -217,7 +238,7 @@
                             </div>
                         </div>
 
-                        <div class="flex items-center gap-2">
+                        <div class="no-print flex items-center gap-2">
                             <button type="button" id="open-einvoice-modal-btn"
                                     class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:border-[#00877A] hover:text-[#00877A] active:scale-95">
                                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -355,7 +376,7 @@
             @endif
 
             {{-- CARD BERSAMA: Rincian Produk Inovasi (Make-to-Order) --}}
-            <section class="rounded-lg border border-slate-200/80 bg-white p-5 shadow-xs transition-all duration-300 hover:-translate-y-1 hover:shadow-lg">
+            <section class="print-avoid-break rounded-lg border border-slate-200/80 bg-white p-5 shadow-xs transition-all duration-300 hover:-translate-y-1 hover:shadow-lg">
                 <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
                     <h3 class="text-sm font-extrabold text-slate-900">Rincian Produk Inovasi (Make-to-Order)</h3>
                     <span class="rounded-full border border-[#00877A]/25 bg-[#00877A]/10 px-2.5 py-0.5 text-[10px] font-bold text-[#00877A]">
@@ -392,7 +413,7 @@
             </section>
 
             {{-- CARD BERSAMA: Detail Pengiriman & Pemesan --}}
-            <section class="rounded-lg border border-slate-200/80 bg-white p-5 shadow-xs">
+            <section class="print-avoid-break rounded-lg border border-slate-200/80 bg-white p-5 shadow-xs">
                 <h3 class="border-b border-slate-100 pb-3 text-sm font-extrabold text-slate-900">Detail Pengiriman &amp; Pemesan</h3>
 
                 <div class="mt-3.5 grid grid-cols-1 gap-4 text-xs sm:grid-cols-2">
@@ -434,7 +455,7 @@
         {{-- KOLOM KANAN (4 COLS): RINGKASAN BIAYA & AKSI SESUAI STATE A-E --}}
         <aside class="lg:col-span-4">
             <div class="sticky top-20 space-y-3.5">
-                <div class="rounded-lg border border-slate-200/80 bg-white p-5 shadow-xs">
+                <div class="print-avoid-break rounded-lg border border-slate-200/80 bg-white p-5 shadow-xs">
                     <div class="flex items-center justify-between border-b border-slate-100 pb-3">
                         <h3 class="text-sm font-extrabold text-slate-900">
                             @if ($state === 'A')
@@ -484,7 +505,7 @@
                     </div>
 
                     {{-- CTA & STATUS BOX BERDASARKAN STATE --}}
-                    <div class="mt-4 space-y-2.5">
+                    <div class="no-print mt-4 space-y-2.5">
                         @if ($state === 'A')
                             <div class="rounded-lg border border-sky-200 bg-sky-50/70 p-3 text-[11px] text-sky-900">
                                 <p class="font-bold">Belum Ada Tagihan Aktif</p>
@@ -574,7 +595,7 @@
 {{-- ===================================================================== --}}
 @if ($state === 'B')
 <div id="po-einvoice-modal"
-     class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/55 p-4 backdrop-blur-[2px]"
+     class="no-print fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/55 p-4 backdrop-blur-[2px]"
      role="dialog" aria-modal="true" aria-labelledby="po-einvoice-title">
     <div class="w-full max-w-lg overflow-hidden rounded-xl border border-slate-200/80 bg-white shadow-2xl">
         <div class="h-1.5 bg-[#00877A]"></div>
@@ -666,7 +687,7 @@
 {{-- ===================================================================== --}}
 @if ($state === 'E')
 <div id="po-review-modal"
-     class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/55 p-4 backdrop-blur-[2px]"
+     class="no-print fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/55 p-4 backdrop-blur-[2px]"
      role="dialog" aria-modal="true" aria-labelledby="po-review-title">
     <div class="w-full max-w-md overflow-hidden rounded-xl border border-slate-200/80 bg-white shadow-2xl">
         <div class="h-1.5 bg-[#00877A]"></div>

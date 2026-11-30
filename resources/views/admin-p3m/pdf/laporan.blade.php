@@ -12,11 +12,13 @@
     <style>
         @page {
             size: A4 landscape;
-            margin: 15mm;
+            margin: 12mm;
         }
 
         * {
             box-sizing: border-box;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
         }
 
         body {
@@ -262,7 +264,23 @@
             justify-content: space-between;
             align-items: flex-end;
             margin-top: 22px;
+            break-inside: avoid;
             page-break-inside: avoid;
+        }
+
+        .letterhead,
+        .report-header,
+        tbody tr {
+            break-inside: avoid;
+            page-break-inside: avoid;
+        }
+
+        thead {
+            display: table-header-group;
+        }
+
+        tfoot {
+            display: table-footer-group;
         }
 
         .doc-footnote {
@@ -295,18 +313,45 @@
         }
 
         @media print {
-            body {
-                background: #FFFFFF;
-                padding: 0;
+            * {
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
             }
-            .screen-toolbar {
+            html,
+            body {
+                width: 100% !important;
+                max-width: 100% !important;
+                background: #FFFFFF !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                overflow: visible !important;
+            }
+            .screen-toolbar,
+            .no-print {
                 display: none !important;
             }
             .sheet {
-                box-shadow: none;
-                padding: 0;
-                max-width: none;
-                min-height: auto;
+                width: 100% !important;
+                max-width: 100% !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                min-height: auto !important;
+                box-shadow: none !important;
+                overflow: visible !important;
+            }
+            table {
+                width: 100% !important;
+                table-layout: auto;
+            }
+            thead {
+                display: table-header-group !important;
+            }
+            tr,
+            .signature-section,
+            .letterhead,
+            .report-header {
+                break-inside: avoid !important;
+                page-break-inside: avoid !important;
             }
         }
     </style>
