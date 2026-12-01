@@ -133,10 +133,59 @@
                     $product = $firstItem?->product;
                     $invoice = $order->invoice;
                     $fin = $order->getAttribute('computed_financials');
+                    $isLabOrder = $order->order_type === 'lab_reservation';
                     $typeInfo = $orderTypeMeta[$order->order_type] ?? $orderTypeMeta['ready_stock'];
                     $stInfo = $statusMeta[$order->status] ?? $statusMeta['menunggu_verifikasi'];
+
+                    if ($isLabOrder) {
+                        $stInfo = match ($order->status) {
+                            'menunggu_verifikasi' => [
+                                'label' => 'Menunggu Verifikasi Jadwal & Lab',
+                                'badge' => 'bg-amber-50 text-amber-700 border-amber-200',
+                                'dot' => 'bg-amber-500',
+                                'step' => 2,
+                                'pct' => 25,
+                                'progLabel' => 'Pengecekan ketersediaan ruang, instrumen & teknisi RTPU',
+                            ],
+                            'menunggu_pembayaran' => [
+                                'label' => 'Menunggu Pembayaran Invoice',
+                                'badge' => 'bg-sky-50 text-sky-700 border-sky-200',
+                                'dot' => 'bg-sky-500',
+                                'step' => 3,
+                                'pct' => 50,
+                                'progLabel' => 'Invoice resmi terbit — menunggu pelunasan 100% via VA Mandiri BLU',
+                            ],
+                            'diproses', 'siap_diambil' => [
+                                'label' => 'Jadwal Terkunci & QR Pass Aktif',
+                                'badge' => 'bg-teal-50 text-[#007266] border-teal-200',
+                                'dot' => 'bg-[#00877A]',
+                                'step' => 4,
+                                'pct' => 75,
+                                'progLabel' => 'Jadwal lab terkunci — QR Gate Pass siap dipindai saat kedatangan',
+                            ],
+                            'selesai' => [
+                                'label' => 'Selesai & BAST Terbit',
+                                'badge' => 'bg-emerald-50 text-emerald-700 border-emerald-200',
+                                'dot' => 'bg-emerald-500',
+                                'step' => 4,
+                                'pct' => 100,
+                                'progLabel' => 'Penggunaan laboratorium tuntas & BAST resmi telah diterbitkan',
+                            ],
+                            default => $stInfo,
+                        };
+                    }
+
+                    $detailUrl = $isLabOrder
+                        ? route('b2b.reservasi.detail', $order->id)
+                        : route('b2b.pesanan.detail', $order->id);
+                    $invoiceUrl = $isLabOrder
+                        ? route('b2b.reservasi.detail', [$order->id, 'modal' => 'invoice'])
+                        : route('b2b.pesanan.detail', [$order->id, 'modal' => 'invoice']);
+                    $detailBtnLabel = $isLabOrder ? 'Lacak & QR Pass' : 'Detail Pesanan';
+
                     $daysAgo = $order->created_at ? (int) $order->created_at->diffInDays(now()) : 0;
-                    $imageExists = $product?->image_path && file_exists(public_path('storage/' . $product->image_path));
+                    $imageUrl = $product?->resolved_image_url;
+                    $imageExists = $imageUrl !== null;
 
                     $searchIndex = strtolower(implode(' ', array_filter([
                         $order->order_code,
@@ -157,7 +206,7 @@
                          data-order-type="{{ $order->order_type }}"
                          data-days-ago="{{ $daysAgo }}"
                          data-status-match="1"
-                         class="rounded-lg border border-slate-200/80 bg-white p-4 transition-all duration-300 hover:-translate-y-1 hover:shadow-lg">
+                         class="rounded-lg border border-slate-200/80 bg-white p-4 transition-colors hover:border-slate-300 hover:shadow-sm">
 
                     {{-- Bar Atas: Tanggal, Total, Kode Pesanan & Tombol Aksi --}}
                     <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3 text-xs">
@@ -179,14 +228,20 @@
                                 No. Pesanan: #{{ $order->order_code }}
                             </span>
                             @if ($invoice)
-                                <a href="{{ route('b2b.pesanan.detail', [$order->id, 'modal' => 'invoice']) }}"
-                                   class="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition hover:border-[#00877A] hover:text-[#00877A] active:scale-95">
+                                <a href="{{ $invoiceUrl }}"
+                                   class="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition hover:border-[#00877A] hover:text-[#00877A] active:scale-[0.98]">
                                     Lihat Invoice
                                 </a>
                             @endif
-                            <a href="{{ route('b2b.pesanan.detail', $order->id) }}"
-                               class="inline-flex items-center gap-1 rounded-lg bg-[#00877A] px-3 py-1 text-[11px] font-bold text-white transition hover:bg-[#007266] active:scale-95">
-                                Detail Pesanan &rsaquo;
+                            @if ($isLabOrder && $order->status === 'selesai')
+                                <a href="{{ route('b2b.reservasi.detail', [$order->id, 'modal' => 'bast']) }}"
+                                   class="rounded-lg border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 transition hover:bg-emerald-100 active:scale-[0.98]">
+                                    Pratinjau BAST
+                                </a>
+                            @endif
+                            <a href="{{ $detailUrl }}"
+                               class="inline-flex items-center gap-1 rounded-lg bg-[#00877A] px-3 py-1 text-[11px] font-bold text-white transition hover:bg-[#007266] active:scale-[0.98]">
+                                {{ $detailBtnLabel }} &rsaquo;
                             </a>
                         </div>
                     </div>
@@ -195,9 +250,9 @@
                     <div class="mt-3 flex flex-col gap-4 sm:flex-row sm:items-start">
                         <div class="relative h-24 w-full shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-900 sm:w-36">
                             @if ($imageExists)
-                                <img src="{{ asset('storage/' . $product->image_path) }}" alt="{{ $product->name }}" class="h-full w-full object-cover">
+                                <img src="{{ $imageUrl }}" alt="{{ $product->name }}" class="h-full w-full object-cover">
                             @else
-                                <div class="flex h-full w-full flex-col justify-between bg-gradient-to-br from-slate-800 to-[#005a50] p-2.5 text-white">
+                                <div class="flex h-full w-full flex-col justify-between bg-slate-800 p-2.5 text-white">
                                     <span class="tabular-nums text-[10px] font-bold text-teal-200">{{ $product?->code ?? 'B2B' }}</span>
                                     <span class="text-[11px] font-bold leading-tight">{{ $typeInfo['label'] }}</span>
                                 </div>
@@ -242,23 +297,31 @@
                         </div>
                     </div>
 
-                    {{-- Horizontal 5-Step Alur Verifikasi & Progres Bar --}}
+                    {{-- Horizontal Alur Verifikasi & Progres Bar --}}
                     @if ($order->status !== 'dibatalkan')
                         @php
                             $currentStep = $stInfo['step'];
-                            $steps = [
-                                1 => '1. Pengajuan Diterima',
-                                2 => '2. Verifikasi Kelayakan',
-                                3 => '3. Invoice & Pelunasan 100%',
-                                4 => '4. Produksi / Penyiapan',
-                                5 => '5. Pengiriman & BAST',
-                            ];
+                            $steps = $isLabOrder
+                                ? [
+                                    1 => '1. Pengajuan Diterima',
+                                    2 => '2. Verifikasi Jadwal & Lab',
+                                    3 => '3. Invoice & Pelunasan 100%',
+                                    4 => '4. QR Pass & BAST',
+                                ]
+                                : [
+                                    1 => '1. Pengajuan Diterima',
+                                    2 => '2. Verifikasi Kelayakan',
+                                    3 => '3. Invoice & Pelunasan 100%',
+                                    4 => '4. Produksi / Penyiapan',
+                                    5 => '5. Pengiriman & BAST',
+                                ];
+                            $lastStepIdx = count($steps);
                         @endphp
                         <div class="mt-3.5 border-t border-slate-100 pt-3 space-y-2.5">
-                            <div class="grid grid-cols-2 gap-2 sm:grid-cols-5 text-[11px]">
+                            <div class="grid grid-cols-2 gap-2 {{ $isLabOrder ? 'sm:grid-cols-4' : 'sm:grid-cols-5' }} text-[11px]">
                                 @foreach ($steps as $idx => $stepLabel)
                                     @php
-                                        $isDone = $idx < $currentStep || ($order->status === 'selesai' && $idx === 5);
+                                        $isDone = $idx < $currentStep || ($order->status === 'selesai' && $idx === $lastStepIdx);
                                         $isCurrent = $idx === $currentStep && $order->status !== 'selesai';
                                     @endphp
                                     <div class="flex items-center gap-1.5">

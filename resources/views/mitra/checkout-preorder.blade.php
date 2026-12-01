@@ -12,7 +12,8 @@
     $companyAddress = $mitra->address ?: 'Kawasan Industri Jababeka, Cikarang';
     $nib = $mitra->nib ?: '1234567890123';
     $npwp = $mitra->npwp ?: '0123456789012345';
-    $imageExists = $product->image_path && file_exists(public_path('storage/' . $product->image_path));
+    $imageUrl = $product->resolved_image_url;
+    $imageExists = $imageUrl !== null;
 @endphp
 
 @push('styles')
@@ -273,9 +274,9 @@
                         </div>
 
                         <div class="flex flex-col gap-4 sm:flex-row">
-                            <div class="relative h-28 w-full shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-900 sm:w-36">
+                            <div class="relative h-28 w-full shrink-0 overflow-hidden rounded-lg border border-slate-200 bg-slate-50 sm:w-36">
                                 @if ($imageExists)
-                                    <img src="{{ asset('storage/' . $product->image_path) }}" alt="{{ $product->name }}" class="h-full w-full object-cover">
+                                    <img src="{{ $imageUrl }}" alt="{{ $product->name }}" class="h-full w-full object-cover">
                                 @else
                                     <div class="flex h-full w-full flex-col justify-between bg-gradient-to-br from-slate-800 to-[#005a50] p-3 text-white">
                                         <span class="tabular-nums text-[10px] font-bold text-teal-200">{{ $product->code }}</span>

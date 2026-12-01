@@ -1,8 +1,8 @@
 @extends('mitra.layouts.app')
 
-@section('title', 'Profil Perusahaan Mitra B2B')
+@section('title', 'Pengaturan Akun & Profil Perusahaan — PNJ Prime B2B')
 @section('nav', 'profil')
-@section('search_placeholder', 'Cari data legalitas, NIB, NPWP, PIC, atau alamat...')
+@section('search_placeholder', 'Cari data legalitas, NIB, NPWP, PIC, atau keamanan akun...')
 
 @php
     $companyName = $mitra->company_name ?: 'PT Inovasi Teknologi Nusantara';
@@ -13,27 +13,39 @@
         ->implode('');
     $initialsCompany = $initialsCompany !== '' ? $initialsCompany : 'ITN';
 
+    $mitraCode = 'PNJ-MITRA-' . str_pad((string) max(1, (int) ($mitra->id ?? 1)), 4, '0', STR_PAD_LEFT);
     $kycStatus = $mitra->kyc_status ?? 'approved';
     $kycMeta = match ($kycStatus) {
         'approved' => [
-            'label' => 'Approved — Terverifikasi PNJ',
-            'short' => 'Approved',
+            'label' => 'Verified Partner — Terverifikasi PNJ',
+            'short' => 'Verified Partner',
             'badge' => 'border-emerald-200 bg-emerald-50 text-emerald-700',
             'dot' => 'bg-emerald-500',
         ],
         'rejected' => [
-            'label' => 'Ditolak — Perlu Perbaikan Berkas',
-            'short' => 'Rejected',
+            'label' => 'Perlu Perbaikan Berkas KYC',
+            'short' => 'Perlu Perbaikan',
             'badge' => 'border-rose-200 bg-rose-50 text-rose-700',
             'dot' => 'bg-rose-500',
         ],
         default => [
-            'label' => 'Pending — Menunggu Verifikasi KYC',
-            'short' => 'Pending',
-            'badge' => 'border-amber-200 bg-amber-50 text-amber-700',
+            'label' => 'Menunggu Verifikasi KYC',
+            'short' => 'Menunggu Verifikasi',
+            'badge' => 'border-amber-200 bg-amber-50 text-amber-800',
             'dot' => 'bg-amber-500',
         ],
     };
+
+    $queryTab = strtolower(trim((string) request()->query('tab', '')));
+    if (in_array($queryTab, ['profil', 'keamanan', 'pajak'], true)) {
+        $requestedTab = $queryTab;
+    } elseif ($errors->has('current_password') || $errors->has('password')) {
+        $requestedTab = 'keamanan';
+    } elseif (isset($activeTab) && in_array($activeTab, ['profil', 'keamanan', 'pajak'], true)) {
+        $requestedTab = $activeTab;
+    } else {
+        $requestedTab = 'profil';
+    }
 @endphp
 
 @section('content')
@@ -44,39 +56,55 @@
     <div class="flex flex-wrap items-center justify-between gap-3">
         <div>
             <nav class="mb-1 flex items-center gap-1.5 text-[11px] font-medium text-slate-400">
-                <a href="{{ route('b2b.dashboard') }}" class="hover:text-[#00897b]">Beranda</a>
-                <svg class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>
+                <a href="{{ route('b2b.dashboard') }}" class="hover:text-[#00877A] transition-colors">Beranda</a>
+                <svg width="12" height="12" class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>
                 <span>Pengaturan</span>
-                <svg class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>
-                <span class="font-semibold text-[#00897b]">Profil Perusahaan</span>
+                <svg width="12" height="12" class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="m9 18 6-6-6-6"/></svg>
+                <span class="font-semibold text-[#00877A]">Profil Perusahaan</span>
             </nav>
             <h1 class="text-xl font-bold tracking-tight text-slate-900">Pengaturan Akun &amp; Profil Perusahaan</h1>
             <p class="mt-0.5 text-xs text-slate-500">
-                Kelola identitas entitas korporat, legalitas NIB/NPWP, kontak penanggung jawab (PIC), dan alamat penagihan B2B.
+                Kelola identitas institusi, legalitas NIB/NPWP, kontak penanggung jawab (PIC), alamat penagihan, serta keamanan kredensial akun mitra.
             </p>
         </div>
 
         <span class="inline-flex items-center gap-2 rounded-lg border px-3 py-1.5 text-xs font-semibold {{ $kycMeta['badge'] }}">
             <span class="h-2 w-2 rounded-full {{ $kycMeta['dot'] }}"></span>
-            Status KYC: {{ $kycMeta['label'] }}
+            Status KYC: {{ $kycMeta['short'] }}
         </span>
     </div>
 
     {{-- ===================================================================== --}}
-    {{-- TABS NAVIGASI COMPACT                                                 --}}
+    {{-- TABS NAVIGASI COMPACT (PROFIL | KEAMANAN | KEPATUHAN PAJAK & KYC)     --}}
     {{-- ===================================================================== --}}
     <div class="border-b border-slate-200">
-        <div class="flex items-center gap-6 text-xs">
-            <button type="button" data-profil-tab="profil"
-                    class="profil-tab-btn flex items-center gap-2 border-b-2 border-[#00897b] pb-2.5 font-bold text-[#00897b]">
-                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <div class="flex flex-wrap items-center gap-6 text-xs" role="tablist" aria-label="Tab Pengaturan Akun Mitra">
+            <button type="button" role="tab" id="tab-btn-profil" data-profil-tab="profil"
+                    aria-controls="tab-panel-profil"
+                    aria-selected="{{ $requestedTab === 'profil' ? 'true' : 'false' }}"
+                    class="profil-tab-btn flex items-center gap-2 border-b-2 pb-2.5 transition-colors {{ $requestedTab === 'profil' ? 'border-[#00877A] font-bold text-[#00877A]' : 'border-transparent font-medium text-slate-500 hover:text-slate-800' }}">
+                <svg width="16" height="16" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/>
                 </svg>
                 Profil Perusahaan &amp; PIC
             </button>
-            <button type="button" data-profil-tab="pajak"
-                    class="profil-tab-btn flex items-center gap-2 border-b-2 border-transparent pb-2.5 font-medium text-slate-500 hover:text-slate-800">
-                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+
+            <button type="button" role="tab" id="tab-btn-keamanan" data-profil-tab="keamanan"
+                    aria-controls="tab-panel-keamanan"
+                    aria-selected="{{ $requestedTab === 'keamanan' ? 'true' : 'false' }}"
+                    class="profil-tab-btn flex items-center gap-2 border-b-2 pb-2.5 transition-colors {{ $requestedTab === 'keamanan' ? 'border-[#00877A] font-bold text-[#00877A]' : 'border-transparent font-medium text-slate-500 hover:text-slate-800' }}">
+                <svg width="16" height="16" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+                    <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+                </svg>
+                Keamanan Akun
+            </button>
+
+            <button type="button" role="tab" id="tab-btn-pajak" data-profil-tab="pajak"
+                    aria-controls="tab-panel-pajak"
+                    aria-selected="{{ $requestedTab === 'pajak' ? 'true' : 'false' }}"
+                    class="profil-tab-btn flex items-center gap-2 border-b-2 pb-2.5 transition-colors {{ $requestedTab === 'pajak' ? 'border-[#00877A] font-bold text-[#00877A]' : 'border-transparent font-medium text-slate-500 hover:text-slate-800' }}">
+                <svg width="16" height="16" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
                     <polyline points="14 2 14 8 20 8"/>
                     <path d="m9 15 2 2 4-4"/>
@@ -89,25 +117,24 @@
     {{-- ===================================================================== --}}
     {{-- TAB 1: PROFIL PERUSAHAAN & KONTAK PIC                                 --}}
     {{-- ===================================================================== --}}
-    <div id="tab-panel-profil" class="space-y-4">
-        {{-- Corporate Banner Card --}}
+    <div id="tab-panel-profil" class="{{ $requestedTab === 'profil' ? '' : 'hidden' }} space-y-4">
         <section data-search-item
-                 data-search-text="{{ strtolower($companyName . ' ' . ($mitra->nib ?? '') . ' ' . ($mitra->npwp ?? '') . ' ' . $kycStatus) }}"
+                 data-search-text="{{ strtolower($companyName . ' ' . ($mitra->nib ?? '') . ' ' . ($mitra->npwp ?? '') . ' ' . $kycStatus . ' ' . ($mitra->name ?? '')) }}"
                  class="rounded-lg border border-slate-200/80 bg-white p-5">
             <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-100 pb-4">
                 <div class="flex items-center gap-3.5">
-                    <div class="relative flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-[#00897b]/25 bg-[#e6f7f5] text-base font-extrabold text-[#00897b]">
+                    <div class="relative flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-[#00877A]/25 bg-[#E6F4F2] text-base font-extrabold text-[#00877A]">
                         {{ $initialsCompany }}
                         @if ($kycStatus === 'approved')
-                            <span class="absolute -right-1 -bottom-1 flex h-5 w-5 items-center justify-center rounded-full bg-[#00998a] text-white ring-2 ring-white" title="Terverifikasi">
-                                <svg class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
+                            <span class="absolute -right-1 -bottom-1 flex h-5 w-5 items-center justify-center rounded-full bg-[#00877A] text-white ring-2 ring-white" title="Verified Partner">
+                                <svg width="12" height="12" class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
                             </span>
                         @endif
                     </div>
                     <div>
                         <div class="flex flex-wrap items-center gap-2">
                             <h2 class="text-sm font-bold text-slate-900">{{ $companyName }}</h2>
-                            <span class="rounded bg-[#e6f7f5] px-2 py-0.5 text-[10px] font-bold text-[#007266]">
+                            <span class="rounded bg-[#E6F4F2] px-2 py-0.5 text-[10px] font-bold text-[#007266]">
                                 Mitra B2B Korporat
                             </span>
                         </div>
@@ -123,10 +150,10 @@
                     <p class="text-[10px] font-semibold tracking-wider text-slate-400 uppercase">Status Sertifikasi Mitra</p>
                     <p class="mt-0.5 flex items-center justify-end gap-1.5 text-xs font-bold text-slate-900">
                         <span class="h-2 w-2 rounded-full {{ $kycMeta['dot'] }}"></span>
-                        Mitra Industri Terakreditasi PNJ
+                        {{ $kycMeta['label'] }}
                     </p>
                     <p class="mt-0.5 tabular-nums text-[10px] font-semibold text-slate-500">
-                        KYC: {{ strtoupper($kycStatus) }} &bull; Skema 100% Lunas
+                        ID: {{ $mitraCode }} &bull; Skema 100% Lunas
                     </p>
                 </div>
             </div>
@@ -136,7 +163,7 @@
                 @csrf
                 @method('PATCH')
 
-                @if ($errors->any())
+                @if ($errors->any() && ! $errors->has('current_password') && ! $errors->has('password'))
                     <div class="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-700">
                         <ul class="list-disc pl-4 space-y-0.5">
                             @foreach ($errors->all() as $err)
@@ -147,7 +174,7 @@
                 @endif
 
                 <div class="grid grid-cols-1 gap-4 md:grid-cols-2">
-                    {{-- Nama Perusahaan (Readonly Legal) --}}
+                    {{-- Nama Perusahaan --}}
                     <div>
                         <label class="mb-1 block text-xs font-semibold text-slate-700">
                             Nama Perusahaan <span class="text-rose-500">*</span>
@@ -158,8 +185,8 @@
                                    readonly
                                    class="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 px-3 pr-9 text-xs font-semibold text-slate-700 outline-none">
                             @if ($kycStatus === 'approved')
-                                <span class="absolute top-1/2 right-2.5 -translate-y-1/2 text-[#00897b]" title="Tervalidasi KYC">
-                                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                                <span class="absolute top-1/2 right-2.5 -translate-y-1/2 text-[#00877A]" title="Tervalidasi KYC">
+                                    <svg width="16" height="16" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
                                         <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
                                         <path d="m9 12 2 2 4-4"/>
                                     </svg>
@@ -179,7 +206,7 @@
                                 <span class="h-2 w-2 rounded-full {{ $kycMeta['dot'] }}"></span>
                                 {{ $kycMeta['label'] }}
                             </span>
-                            <span class="tabular-nums rounded bg-white px-2 py-0.5 text-[10px] font-bold uppercase text-slate-600 border border-slate-200">
+                            <span class="tabular-nums rounded border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-bold uppercase text-slate-600">
                                 {{ $kycStatus }}
                             </span>
                         </div>
@@ -210,7 +237,7 @@
                         <p class="mt-1 text-[11px] text-slate-400">Digunakan untuk penerbitan Faktur Pajak PPN 11% &amp; bukti potong PPh 23.</p>
                     </div>
 
-                    {{-- Kontak PIC: Nama PIC --}}
+                    {{-- Nama PIC --}}
                     <div>
                         <label for="pic_name" class="mb-1 block text-xs font-semibold text-slate-700">
                             Nama Penanggung Jawab (PIC) <span class="text-rose-500">*</span>
@@ -220,10 +247,10 @@
                                name="name"
                                value="{{ old('name', $mitra->name) }}"
                                required
-                               class="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-800 outline-none transition focus:border-[#00998a] focus:ring-2 focus:ring-[#00998a]/15">
+                               class="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-800 outline-none transition focus:border-[#00877A] focus:ring-2 focus:ring-[#00877A]/15">
                     </div>
 
-                    {{-- Kontak PIC: Email & Telepon --}}
+                    {{-- Email & Telepon PIC --}}
                     <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                         <div>
                             <label class="mb-1 block text-xs font-semibold text-slate-700">
@@ -243,7 +270,7 @@
                                    name="phone"
                                    value="{{ old('phone', $mitra->phone) }}"
                                    required
-                                   class="tabular-nums h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-800 outline-none transition focus:border-[#00998a] focus:ring-2 focus:ring-[#00998a]/15">
+                                   class="tabular-nums h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-800 outline-none transition focus:border-[#00877A] focus:ring-2 focus:ring-[#00877A]/15">
                         </div>
                     </div>
                 </div>
@@ -257,13 +284,13 @@
                               name="address"
                               rows="2"
                               required
-                              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-800 outline-none transition focus:border-[#00998a] focus:ring-2 focus:ring-[#00998a]/15">{{ old('address', $mitra->address) }}</textarea>
+                              class="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-800 outline-none transition focus:border-[#00877A] focus:ring-2 focus:ring-[#00877A]/15">{{ old('address', $mitra->address) }}</textarea>
                     <p class="mt-1 text-[11px] text-slate-400">Alamat ini dicantumkan pada Invoice BLU, Faktur Pajak, dan dokumen BAST.</p>
                 </div>
 
                 {{-- Compliance Notice --}}
                 <div class="flex items-start gap-2.5 rounded-lg border border-slate-200/80 bg-slate-50 px-3.5 py-2.5 text-[11px] text-slate-600">
-                    <svg class="mt-0.5 h-4 w-4 shrink-0 text-[#00897b]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <svg width="16" height="16" class="mt-0.5 h-4 w-4 shrink-0 text-[#00877A]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
                         <path d="m9 12 2 2 4-4"/>
                     </svg>
@@ -275,19 +302,19 @@
                 {{-- Form Actions --}}
                 <div class="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3.5">
                     <p class="tabular-nums text-[11px] text-slate-400">
-                        Sinkronisasi akun: {{ $mitra->email }}
+                        Tersinkronisasi dengan pangkalan data PNJ Prime &bull; {{ $mitra->email }}
                     </p>
                     <div class="flex items-center gap-2">
                         <button type="reset"
-                                class="rounded-lg border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 active:scale-95">
+                                class="rounded-lg border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-600 transition-colors hover:bg-slate-50 active:scale-[0.98]">
                             Batal
                         </button>
                         <button type="submit"
-                                class="inline-flex items-center gap-1.5 rounded-lg bg-[#00998a] px-4 py-1.5 text-xs font-semibold text-white transition hover:bg-[#007d71] active:scale-95">
-                            <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                                class="inline-flex items-center gap-1.5 rounded-lg bg-[#00877A] px-4 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#007266] active:scale-[0.98]">
+                            <svg width="14" height="14" class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
                                 <polyline points="20 6 9 17 4 12"/>
                             </svg>
-                            Simpan Perubahan PIC &amp; Alamat
+                            Simpan Perubahan
                         </button>
                     </div>
                 </div>
@@ -296,9 +323,84 @@
     </div>
 
     {{-- ===================================================================== --}}
-    {{-- TAB 2: KEPATUHAN PAJAK & KYC                                          --}}
+    {{-- TAB 2: KEAMANAN AKUN (UBAH KATA SANDI NYATA KE DATABASE)              --}}
     {{-- ===================================================================== --}}
-    <div id="tab-panel-pajak" class="hidden space-y-4">
+    <div id="tab-panel-keamanan" class="{{ $requestedTab === 'keamanan' ? '' : 'hidden' }} space-y-4">
+        <section data-search-item
+                 data-search-text="keamanan akun ubah kata sandi password sesi login keluar logout"
+                 class="rounded-lg border border-slate-200/80 bg-white p-5 space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3.5">
+                <div>
+                    <h2 class="text-sm font-bold text-slate-900">Perbarui Kata Sandi Akun Mitra</h2>
+                    <p class="mt-0.5 text-xs text-slate-500">
+                        Gunakan kata sandi minimal 8 karakter dengan kombinasi huruf dan angka untuk menjaga keamanan transaksi B2B.
+                    </p>
+                </div>
+                <span class="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[10.5px] font-semibold text-emerald-700">
+                    <span class="h-1.5 w-1.5 rounded-full bg-emerald-500"></span>
+                    Kredensial Terenkripsi
+                </span>
+            </div>
+
+            <form method="POST" action="{{ route('b2b.profil.password') }}" class="max-w-xl space-y-3.5 text-xs">
+                @csrf
+                @method('PATCH')
+
+                @if ($errors->has('current_password') || $errors->has('password'))
+                    <div class="rounded-lg border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-700">
+                        <ul class="list-disc pl-4 space-y-0.5">
+                            @foreach ($errors->all() as $err)
+                                <li>{{ $err }}</li>
+                            @endforeach
+                        </ul>
+                    </div>
+                @endif
+
+                <div>
+                    <label for="current_password" class="mb-1 block font-semibold text-slate-700">Kata Sandi Saat Ini <span class="text-rose-500">*</span></label>
+                    <input type="password" id="current_password" name="current_password" required autocomplete="current-password"
+                           class="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-800 outline-none focus:border-[#00877A] focus:ring-2 focus:ring-[#00877A]/15">
+                </div>
+
+                <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <div>
+                        <label for="new_password" class="mb-1 block font-semibold text-slate-700">Kata Sandi Baru <span class="text-rose-500">*</span></label>
+                        <input type="password" id="new_password" name="password" required minlength="8" autocomplete="new-password"
+                               class="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-800 outline-none focus:border-[#00877A] focus:ring-2 focus:ring-[#00877A]/15">
+                    </div>
+                    <div>
+                        <label for="new_password_confirmation" class="mb-1 block font-semibold text-slate-700">Konfirmasi Kata Sandi Baru <span class="text-rose-500">*</span></label>
+                        <input type="password" id="new_password_confirmation" name="password_confirmation" required minlength="8" autocomplete="new-password"
+                               class="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-800 outline-none focus:border-[#00877A] focus:ring-2 focus:ring-[#00877A]/15">
+                    </div>
+                </div>
+
+                <div class="flex items-center justify-between gap-3 border-t border-slate-100 pt-3">
+                    <button type="button"
+                            onclick="document.getElementById('b2b-logout-trigger')?.click()"
+                            class="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 transition-colors hover:bg-rose-100 active:scale-[0.98]">
+                        <svg width="14" height="14" class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>
+                        </svg>
+                        Akhiri Sesi / Keluar
+                    </button>
+
+                    <button type="submit"
+                            class="inline-flex items-center gap-1.5 rounded-lg bg-[#00877A] px-4 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#007266] active:scale-[0.98]">
+                        <svg width="14" height="14" class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                            <polyline points="20 6 9 17 4 12"/>
+                        </svg>
+                        Simpan Kata Sandi Baru
+                    </button>
+                </div>
+            </form>
+        </section>
+    </div>
+
+    {{-- ===================================================================== --}}
+    {{-- TAB 3: KEPATUHAN PAJAK & KYC                                          --}}
+    {{-- ===================================================================== --}}
+    <div id="tab-panel-pajak" class="{{ $requestedTab === 'pajak' ? '' : 'hidden' }} space-y-4">
         <section data-search-item
                  data-search-text="ppn 11% pph 23 e-meterai bast faktur pajak 100% lunas kyc approved"
                  class="rounded-lg border border-slate-200/80 bg-white p-5 space-y-4">
@@ -331,15 +433,15 @@
     </div>
 
     {{-- ===================================================================== --}}
-    {{-- INFO FOOTER CARDS                                                     --}}
+    {{-- INFO FOOTER CARDS (ERP INTERACTION HALUS)                             --}}
     {{-- ===================================================================== --}}
     <section class="grid grid-cols-1 gap-3.5 md:grid-cols-2">
         <div data-search-item
              data-search-text="kesiapan dokumen pajak ppn 11 pph 23 e-meterai bast 100% lunas"
-             class="rounded-lg border border-slate-200/80 bg-white p-4 transition-all duration-300 hover:-translate-y-1 hover:shadow-lg">
+             class="rounded-lg border border-slate-200/80 bg-white p-4 transition-colors hover:border-slate-300 hover:shadow-sm">
             <div class="flex items-start gap-3">
-                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#e6f7f5] text-[#00897b]">
-                    <svg class="h-4.5 w-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#E6F4F2] text-[#00877A]">
+                    <svg width="18" height="18" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
                         <path d="m9 12 2 2 4-4"/>
                     </svg>
@@ -347,27 +449,27 @@
                 <div>
                     <h3 class="text-xs font-bold text-slate-900">Kesiapan Pajak &amp; Skema 100% Lunas</h3>
                     <p class="mt-1 text-[11px] leading-relaxed text-slate-500">
-                        Data NPWP &amp; alamat penagihan di atas otomatis dipakai untuk penerbitan Faktur Pajak PPN 11%, PPh 23, e-Meterai, dan BAST resmi.
+                        Data NPWP &amp; alamat penagihan di atas otomatis dipakai untuk penerbitan Faktur Pajak PPN 11%, PPh 23, e-Meterai, dan BAST resmi BLU PNJ.
                     </p>
                 </div>
             </div>
         </div>
 
         <div data-search-item
-             data-search-text="layanan mitra pnj helpdesk kemitraan@pnj.ac.id asistensi legal"
-             class="rounded-lg border border-slate-200/80 bg-white p-4 transition-all duration-300 hover:-translate-y-1 hover:shadow-lg">
+             data-search-text="layanan mitra pnj helpdesk kemitraan@pnj.ac.id asistensi legal bantuan"
+             class="rounded-lg border border-slate-200/80 bg-white p-4 transition-colors hover:border-slate-300 hover:shadow-sm">
             <div class="flex items-start gap-3">
                 <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-600">
-                    <svg class="h-4.5 w-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <svg width="18" height="18" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <circle cx="12" cy="12" r="10"/>
                         <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/>
                         <path d="M12 17h.01"/>
                     </svg>
                 </span>
-                <div>
+                <div class="flex-1">
                     <h3 class="text-xs font-bold text-slate-900">Layanan Bantuan Mitra B2B PNJ</h3>
                     <p class="mt-1 text-[11px] leading-relaxed text-slate-500">
-                        Hubungi Desk Layanan Mitra UPA-RTPU di <strong class="text-slate-700">kemitraan@pnj.ac.id</strong> untuk pembaruan akta legalitas atau asistensi faktur pajak.
+                        Hubungi Desk Layanan Mitra UPA-RTPU di <strong class="text-slate-700">kemitraan@pnj.ac.id</strong> atau kunjungi <a href="{{ route('b2b.bantuan.index') }}" class="font-semibold text-[#00877A] hover:underline">Pusat Bantuan Mitra</a> untuk asistensi legalitas dan faktur pajak.
                     </p>
                 </div>
             </div>
@@ -379,26 +481,63 @@
 @push('scripts')
 <script>
     (function () {
+        const validTabs = ['profil', 'keamanan', 'pajak'];
         const tabBtns = document.querySelectorAll('.profil-tab-btn');
-        const panelProfil = document.getElementById('tab-panel-profil');
-        const panelPajak = document.getElementById('tab-panel-pajak');
+        const panels = {
+            profil: document.getElementById('tab-panel-profil'),
+            keamanan: document.getElementById('tab-panel-keamanan'),
+            pajak: document.getElementById('tab-panel-pajak'),
+        };
+
+        function activateTab(rawTarget, syncUrl) {
+            const target = validTabs.includes(rawTarget) ? rawTarget : 'profil';
+
+            tabBtns.forEach(function (b) {
+                const isActive = b.getAttribute('data-profil-tab') === target;
+                b.setAttribute('aria-selected', isActive ? 'true' : 'false');
+                b.classList.toggle('border-[#00877A]', isActive);
+                b.classList.toggle('font-bold', isActive);
+                b.classList.toggle('text-[#00877A]', isActive);
+                b.classList.toggle('border-transparent', !isActive);
+                b.classList.toggle('font-medium', !isActive);
+                b.classList.toggle('text-slate-500', !isActive);
+            });
+
+            Object.keys(panels).forEach(function (k) {
+                if (panels[k]) {
+                    panels[k].classList.toggle('hidden', k !== target);
+                }
+            });
+
+            if (syncUrl && window.history && window.history.replaceState) {
+                try {
+                    const url = new URL(window.location.href);
+                    if (target === 'profil') {
+                        url.searchParams.delete('tab');
+                    } else {
+                        url.searchParams.set('tab', target);
+                    }
+                    window.history.replaceState({}, '', url.toString());
+                } catch (e) {}
+            }
+        }
 
         tabBtns.forEach(function (btn) {
             btn.addEventListener('click', function () {
-                const target = btn.getAttribute('data-profil-tab');
-
-                tabBtns.forEach(function (b) {
-                    b.classList.remove('border-[#00897b]', 'font-bold', 'text-[#00897b]');
-                    b.classList.add('border-transparent', 'font-medium', 'text-slate-500');
-                });
-                btn.classList.add('border-[#00897b]', 'font-bold', 'text-[#00897b]');
-                btn.classList.remove('border-transparent', 'font-medium', 'text-slate-500');
-
-                if (panelProfil && panelPajak) {
-                    panelProfil.classList.toggle('hidden', target !== 'profil');
-                    panelPajak.classList.toggle('hidden', target !== 'pajak');
-                }
+                activateTab(btn.getAttribute('data-profil-tab') || 'profil', true);
             });
+        });
+
+        // Sinkronisasi deep-link query ?tab=pajak | ?tab=keamanan | default profil
+        const params = new URLSearchParams(window.location.search);
+        const urlTab = (params.get('tab') || '').trim().toLowerCase();
+        if (validTabs.includes(urlTab)) {
+            activateTab(urlTab, false);
+        }
+
+        window.addEventListener('popstate', function () {
+            const nextTab = (new URLSearchParams(window.location.search).get('tab') || 'profil').trim().toLowerCase();
+            activateTab(nextTab, false);
         });
     })();
 </script>

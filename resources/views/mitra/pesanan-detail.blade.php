@@ -10,6 +10,9 @@
     $invoice = $order->invoice;
     $companyName = $mitra->company_name ?: ($order->user?->company_name ?: 'PT Inovasi Teknologi Nusantara');
     $picName = $mitra->name ?: ($order->user?->name ?: 'Budi Santoso');
+    $npwp = $mitra->npwp ?: ($order->user?->npwp ?: '0123456789012345');
+    $isQrisPayment = ($invoice?->payment_method === 'qris');
+    $paymentMethodLabel = $isQrisPayment ? 'QRIS Kas BLU PNJ' : 'Mandiri Virtual Account (BLU)';
     $qtyTotal = (int) $order->items->sum('quantity');
     $unitLabel = $order->order_type === 'lab_reservation' ? 'Sesi' : 'Unit';
     $typeLabel = match ($order->order_type) {
@@ -33,19 +36,100 @@
         'selesai' => ['label' => 'Selesai & Diserahterimakan', 'class' => 'border-emerald-200 bg-emerald-50 text-emerald-700'],
         default => ['label' => 'Dibatalkan / Ditolak', 'class' => 'border-rose-200 bg-rose-50 text-rose-700'],
     };
+
+    $stageRank = match ($order->status) {
+        'menunggu_verifikasi' => 2,
+        'menunggu_pembayaran' => 3,
+        'diproses' => 4,
+        'siap_diambil' => 5,
+        'selesai' => 6,
+        default => 0,
+    };
+
+    $printSteps = [
+        ['no' => 1, 'label' => 'Pengajuan & Registrasi Pesanan B2B'],
+        ['no' => 2, 'label' => 'Verifikasi Kapasitas / Stok Gudang RTPU'],
+        ['no' => 3, 'label' => 'Penerbitan Invoice & Pelunasan 100% BLU'],
+        ['no' => 4, 'label' => $order->order_type === 'ready_stock' ? 'Penyiapan, Kalibrasi & Quality Control' : 'Fabrikasi Instrumen & Quality Control'],
+        ['no' => 5, 'label' => 'Pengiriman / Serah Terima & BAST Resmi'],
+    ];
 @endphp
 
 @push('styles')
 <style>
+    @page {
+        size: A4 portrait;
+        margin: 10mm 12mm;
+    }
+
     @media print {
-        #b2b-sidebar, header, footer, .no-print { display: none !important; }
-        body { background: #ffffff !important; }
+        * {
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+        }
+
+        html, body {
+            display: block !important;
+            background: #ffffff !important;
+            color: #0f172a !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            width: 100% !important;
+            height: auto !important;
+            min-height: 0 !important;
+            overflow: visible !important;
+        }
+
+        body > div.flex,
+        body > div.flex > div.flex {
+            display: block !important;
+            width: 100% !important;
+            height: auto !important;
+            min-height: 0 !important;
+        }
+
+        #b2b-sidebar,
+        header,
+        footer,
+        #b2b-search-status-bar,
+        #b2b-logout-modal,
+        #pd-modal-invoice,
+        #pd-modal-va,
+        #pd-modal-payment-success,
+        #pd-modal-review,
+        .pd-web-screen,
+        .no-print,
+        .print\:hidden {
+            display: none !important;
+        }
+
+        main {
+            display: block !important;
+            max-width: 100% !important;
+            width: 100% !important;
+            margin: 0 !important;
+            padding: 0 !important;
+        }
+
+        #pd-print-berkas-sheet {
+            display: block !important;
+            width: 100% !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            break-after: avoid !important;
+            page-break-after: avoid !important;
+        }
+
+        .print-avoid-break {
+            break-inside: avoid !important;
+            page-break-inside: avoid !important;
+        }
     }
 </style>
 @endpush
 
 @section('content')
-<div class="space-y-4">
+<div class="pd-web-screen space-y-4">
     {{-- ===================================================================== --}}
     {{-- BREADCRUMB & HEADER PELACAKAN                                         --}}
     {{-- ===================================================================== --}}
@@ -275,7 +359,7 @@
                             <p class="text-slate-400">No. Invoice Resmi</p>
                             <p class="tabular-nums font-bold text-slate-900">{{ $invoice?->invoice_number ?? '-' }}</p>
                         </div>
-                        <span class="rounded bg-slate-100 px-2 py-0.5 font-semibold text-slate-700">Mandiri VA (BLU)</span>
+                        <span class="rounded bg-slate-100 px-2 py-0.5 font-semibold text-slate-700">{{ $paymentMethodLabel }}</span>
                     </div>
                 </div>
             </div>
@@ -888,7 +972,7 @@
             @if (! empty($meta['review']))
                 <div class="rounded-lg border border-teal-200 bg-[#E6F4F2]/50 p-4 space-y-1.5">
                     <div class="flex items-center justify-between">
-                        <p class="font-bold text-[#007266]">Ulasan &amp; Penilaian Terkirim ({{ $meta['review']['rating'] }}/5 ★)</p>
+                        <p class="font-bold text-[#007266]">Ulasan &amp; Penilaian Terkirim ({{ $meta['review']['rating'] }}/5 Bintang)</p>
                         <span class="text-[10px] text-slate-500">{{ $meta['review']['date'] }} &bull; {{ $meta['review']['visibility'] }}</span>
                     </div>
                     <p class="text-[11px] font-semibold text-slate-700">Aspek: {{ $meta['review']['aspects'] }}</p>
@@ -1018,6 +1102,212 @@
         </div>
     </section>
 </div>
+
+{{-- ========================================================================= --}}
+{{-- TEMPLATE CETAK BERKAS PESANAN RESMI TERISOLASI — TEPAT 1 HALAMAN A4       --}}
+{{-- ========================================================================= --}}
+<article id="pd-print-berkas-sheet" class="hidden space-y-3 text-slate-900">
+    {{-- Kop Resmi BLU PNJ --}}
+    <div class="flex items-start justify-between gap-3 border-b-2 border-[#00877A] pb-2.5 print-avoid-break">
+        <div class="flex items-center gap-2.5">
+            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[#00877A] text-white">
+                <svg width="20" height="20" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <path d="M3 21h18"></path>
+                    <path d="M5 21V7l7-4 7 4v14"></path>
+                    <path d="M9 21v-6h6v6"></path>
+                </svg>
+            </span>
+            <div>
+                <p class="text-[9px] font-bold uppercase tracking-wider text-slate-500">
+                    Kementerian Pendidikan Tinggi, Sains, dan Teknologi
+                </p>
+                <h1 class="text-sm font-extrabold text-[#00877A]">
+                    POLITEKNIK NEGERI JAKARTA &mdash; BADAN LAYANAN UMUM (BLU)
+                </h1>
+                <p class="text-[9.5px] font-semibold text-slate-700">
+                    Unit Pelaksana Teknis Layanan RTPU &amp; Hilirisasi Riset B2B
+                </p>
+                <p class="text-[8.5px] text-slate-500">
+                    Jl. Prof. Dr. G.A. Siwabessy, Kampus Baru UI, Depok 16425 &bull; NPWP BLU: 00.123.456.7-412.000
+                </p>
+            </div>
+        </div>
+        <div class="shrink-0 rounded-md border border-teal-200 bg-[#E6F4F2] px-2.5 py-1.5 text-right">
+            <p class="text-[8.5px] font-bold uppercase text-[#006E63]">Berkas Pesanan B2B</p>
+            <p class="tabular-nums text-[10.5px] font-extrabold text-slate-900">#{{ $order->order_code }}</p>
+            <p class="text-[8.5px] font-bold text-[#00877A]">{{ $statusBadge['label'] }}</p>
+        </div>
+    </div>
+
+    {{-- Identitas Berkas & Entitas (2 Kolom) --}}
+    <div class="grid grid-cols-12 gap-3 text-[9.5px] print-avoid-break">
+        <div class="col-span-6 rounded-md border border-slate-200 bg-slate-50/70 p-2.5 space-y-1">
+            <p class="text-[8.5px] font-extrabold uppercase tracking-wider text-[#00877A]">Identitas Entitas Pembeli (Mitra B2B)</p>
+            <p class="text-[11px] font-extrabold text-slate-900">{{ $companyName }}</p>
+            <p class="text-slate-700">PIC Lapangan: <strong class="text-slate-900">{{ $picName }}</strong></p>
+            <p class="tabular-nums text-slate-600">NPWP Perusahaan: <strong class="text-slate-800">{{ $npwp }}</strong></p>
+            <p class="text-slate-600 leading-snug">Alamat Tujuan: {{ $order->shipping_address ?: 'Alamat Terdaftar Mitra Industri' }}</p>
+        </div>
+
+        <div class="col-span-6 rounded-md border border-slate-200 bg-slate-50/70 p-2.5 space-y-1">
+            <p class="text-[8.5px] font-extrabold uppercase tracking-wider text-[#00877A]">Metadata Transaksi &amp; Penagihan BLU</p>
+            <div class="flex justify-between gap-2">
+                <span class="text-slate-500">Tipe Pengadaan</span>
+                <strong class="text-slate-900 text-right">{{ $typeLabel }}</strong>
+            </div>
+            <div class="flex justify-between gap-2">
+                <span class="text-slate-500">Nomor Invoice Resmi</span>
+                <strong class="tabular-nums text-[#00877A] text-right">{{ $invoice?->invoice_number ?? 'Menunggu Penerbitan' }}</strong>
+            </div>
+            <div class="flex justify-between gap-2">
+                <span class="text-slate-500">Kanal &amp; Status Bayar</span>
+                <strong class="text-slate-900 text-right">
+                    {{ $paymentMethodLabel }} &bull; {{ $invoice?->payment_status === 'paid' ? 'LUNAS 100%' : 'Belum Lunas' }}
+                </strong>
+            </div>
+            <div class="flex justify-between gap-2">
+                <span class="text-slate-500">Pengajuan / Estimasi</span>
+                <strong class="tabular-nums text-slate-800 text-right">
+                    {{ $order->created_at?->locale('id')->translatedFormat('d M Y') }} &bull; {{ $estimasiSelesai }}
+                </strong>
+            </div>
+        </div>
+    </div>
+
+    {{-- Tabel Item Produk & Layanan --}}
+    <div class="overflow-hidden rounded-md border border-slate-200 print-avoid-break">
+        <div class="flex items-center justify-between bg-[#00877A] px-3 py-1.5 text-white">
+            <span class="text-[9.5px] font-bold uppercase tracking-wider">Rincian Item Pengadaan &amp; Distribusi</span>
+            <span class="tabular-nums text-[8.5px] text-teal-100">Skema Pelunasan Penuh 100% BLU</span>
+        </div>
+        <table class="w-full border-collapse text-left text-[9.5px]">
+            <thead>
+                <tr class="border-b border-slate-200 bg-slate-50 text-[8.5px] font-bold uppercase text-slate-500">
+                    <th class="w-[7%] px-2.5 py-1.5">No</th>
+                    <th class="w-[45%] px-2.5 py-1.5">Deskripsi Produk / Layanan</th>
+                    <th class="w-[12%] px-2.5 py-1.5 text-center">Qty</th>
+                    <th class="w-[18%] px-2.5 py-1.5 text-right">Harga Satuan</th>
+                    <th class="w-[18%] px-2.5 py-1.5 text-right">Subtotal</th>
+                </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100">
+                @foreach ($order->items as $idx => $it)
+                    <tr>
+                        <td class="tabular-nums px-2.5 py-1.5 text-slate-500">{{ str_pad((string) ($idx + 1), 2, '0', STR_PAD_LEFT) }}</td>
+                        <td class="px-2.5 py-1.5">
+                            <p class="font-bold text-slate-900">{{ $it->product?->name ?? 'Produk Riset B2B PNJ' }}</p>
+                            <p class="text-[8.5px] text-slate-500">
+                                SKU: {{ $it->product?->code ?? '-' }} &bull; {{ $it->product?->unit?->name ?? 'UPA-RTPU PNJ' }}
+                            </p>
+                        </td>
+                        <td class="tabular-nums px-2.5 py-1.5 text-center font-semibold">{{ $it->quantity }} {{ $unitLabel }}</td>
+                        <td class="tabular-nums px-2.5 py-1.5 text-right">Rp {{ number_format($it->unit_price, 0, ',', '.') }}</td>
+                        <td class="tabular-nums px-2.5 py-1.5 text-right font-bold text-slate-900">Rp {{ number_format($it->subtotal, 0, ',', '.') }}</td>
+                    </tr>
+                @endforeach
+                <tr>
+                    <td class="tabular-nums px-2.5 py-1.5 text-slate-500">{{ str_pad((string) ($order->items->count() + 1), 2, '0', STR_PAD_LEFT) }}</td>
+                    <td class="px-2.5 py-1.5">
+                        <p class="font-bold text-slate-900">{{ $meta['courier_label'] ?? 'Pengiriman & Penanganan Kargo Presisi' }}</p>
+                        <p class="text-[8.5px] text-slate-500">Pengemasan standar industri, asuransi instrumen &amp; dokumen BAST</p>
+                    </td>
+                    <td class="px-2.5 py-1.5 text-center font-semibold">1 Paket</td>
+                    <td class="tabular-nums px-2.5 py-1.5 text-right">Rp {{ number_format($financials['shipping_cost'], 0, ',', '.') }}</td>
+                    <td class="tabular-nums px-2.5 py-1.5 text-right font-bold text-slate-900">Rp {{ number_format($financials['shipping_cost'], 0, ',', '.') }}</td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    {{-- Blok 2 Kolom: Progres Tahapan & Referensi (Kiri) + Ringkasan Finansial & Pajak (Kanan) --}}
+    <div class="grid grid-cols-12 gap-3 text-[9.5px] print-avoid-break">
+        <div class="col-span-6 rounded-md border border-slate-200 p-2.5 space-y-1.5">
+            <p class="text-[8.5px] font-extrabold uppercase tracking-wider text-[#00877A]">Status Alur Pengadaan &amp; Verifikasi</p>
+            <div class="space-y-1">
+                @foreach ($printSteps as $st)
+                    @php
+                        $isDone = $stageRank > $st['no'];
+                        $isCurrent = $stageRank === $st['no'];
+                    @endphp
+                    <div class="flex items-center justify-between gap-2 rounded border px-2 py-1 {{ $isDone ? 'border-teal-200 bg-[#E6F4F2]/50' : ($isCurrent ? 'border-amber-300 bg-amber-50/70' : 'border-slate-200 bg-slate-50/60') }}">
+                        <span class="font-semibold {{ $isDone || $isCurrent ? 'text-slate-900' : 'text-slate-500' }}">
+                            {{ $st['no'] }}. {{ $st['label'] }}
+                        </span>
+                        <span class="shrink-0 rounded px-1.5 py-0.5 text-[8px] font-bold {{ $isDone ? 'bg-emerald-100 text-emerald-700' : ($isCurrent ? 'bg-amber-100 text-amber-800' : 'bg-slate-200 text-slate-600') }}">
+                            {{ $isDone ? 'Selesai' : ($isCurrent ? 'Aktif' : 'Mendatang') }}
+                        </span>
+                    </div>
+                @endforeach
+            </div>
+            <div class="rounded border border-teal-200/80 bg-[#E6F4F2]/40 px-2.5 py-1.5 text-[8.5px] text-slate-700 tabular-nums space-y-0.5">
+                @if ($invoice?->va_number && ! $isQrisPayment)
+                    <p>Nomor Virtual Account Mandiri BLU: <strong class="text-slate-900">{{ $invoice->va_number }}</strong></p>
+                @elseif ($isQrisPayment)
+                    <p>Kanal Pembayaran: <strong class="text-slate-900">QRIS Kas BLU PNJ (NMID: ID1026008941201)</strong></p>
+                @endif
+                <p>Referensi Transaksi: <strong class="text-slate-900">{{ $trxRef }}</strong> &bull; BAST: <strong class="text-[#006E63]">{{ $bastNumber }}</strong></p>
+            </div>
+        </div>
+
+        <div class="col-span-6 rounded-md border border-slate-200 bg-slate-50/70 p-2.5 flex flex-col justify-between space-y-1.5">
+            <div class="space-y-1">
+                <p class="text-[8.5px] font-extrabold uppercase tracking-wider text-[#00877A]">Rincian Finansial &amp; Perpajakan BLU</p>
+                <div class="flex justify-between text-slate-600">
+                    <span>Subtotal Produk (DPP)</span>
+                    <span class="tabular-nums font-semibold text-slate-900">Rp {{ number_format($financials['dpp'], 0, ',', '.') }}</span>
+                </div>
+                <div class="flex justify-between text-slate-600">
+                    <span>Ongkos Kirim &amp; Kargo</span>
+                    <span class="tabular-nums font-semibold text-slate-900">Rp {{ number_format($financials['shipping_cost'], 0, ',', '.') }}</span>
+                </div>
+                <div class="flex justify-between text-slate-600">
+                    <span>PPN 11% (Faktur Pajak BLU)</span>
+                    <span class="tabular-nums font-semibold text-slate-800">+ Rp {{ number_format($financials['ppn_amount'], 0, ',', '.') }}</span>
+                </div>
+                <div class="flex justify-between text-slate-600">
+                    <span>PPh Pasal 23</span>
+                    <span class="tabular-nums font-semibold {{ $financials['pph23_amount'] > 0 ? 'text-sky-700' : 'text-slate-400' }}">
+                        {{ $financials['pph23_amount'] > 0 ? '− Rp ' . number_format($financials['pph23_amount'], 0, ',', '.') : 'Rp 0' }}
+                    </span>
+                </div>
+                <div class="flex justify-between text-slate-600">
+                    <span>e-Meterai PERURI</span>
+                    <span class="tabular-nums font-semibold text-slate-800">+ Rp {{ number_format($financials['emeterai_amount'], 0, ',', '.') }}</span>
+                </div>
+                <div class="flex items-center justify-between border-t border-slate-300 pt-1.5">
+                    <span class="font-extrabold text-slate-900">TOTAL RESMI (100% LUNAS)</span>
+                    <span class="tabular-nums text-sm font-extrabold text-[#00877A]">Rp {{ number_format($financials['grand_total'], 0, ',', '.') }}</span>
+                </div>
+            </div>
+
+            <div class="rounded border border-teal-200 bg-[#E6F4F2] px-2.5 py-1.5 text-[8.5px] font-bold italic text-[#006E63]">
+                Terbilang: &ldquo;{{ $grandTotalWords }}&rdquo;
+            </div>
+        </div>
+    </div>
+
+    {{-- Footer Pengesahan Elektronik BLU (Compact 1 Halaman A4) --}}
+    <div class="grid grid-cols-12 gap-3 border-t border-slate-300 pt-2.5 text-[8.5px] print-avoid-break">
+        <div class="col-span-7 space-y-1 text-slate-600">
+            <p class="font-bold text-slate-800">Jaminan Tata Kelola &amp; Pengesahan Elektronik (ISO 9001:2015)</p>
+            <p class="leading-relaxed">
+                Berkas ini diterbitkan otomatis oleh Sistem PNJ Prime B2B sebagai ringkasan resmi status pengadaan, perpajakan (PPN 11%, e-Meterai), dan serah terima BAST di bawah pengelolaan Kas Badan Layanan Umum (BLU) Politeknik Negeri Jakarta.
+            </p>
+            <p class="tabular-nums font-semibold text-[#00877A]">
+                Dicetak: {{ now()->locale('id')->translatedFormat('d F Y, H:i') }} WIB &bull; SIMKEU-BLU PNJ
+            </p>
+        </div>
+        <div class="col-span-5 text-right space-y-1">
+            <p class="text-slate-500">Depok, {{ now()->locale('id')->translatedFormat('d F Y') }}</p>
+            <p class="font-bold text-slate-800">Unit Layanan RTPU &amp; Bendahara BLU</p>
+            <div class="my-1.5 inline-flex items-center gap-1 rounded border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-[8px] font-bold text-emerald-700">
+                <svg width="11" height="11" class="h-2.5 w-2.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" aria-hidden="true"><path d="m9 12 2 2 4-4"/><circle cx="12" cy="12" r="10"/></svg>
+                TERVERIFIKASI DIGITAL &bull; e-METERAI Rp 10.000
+            </div>
+            <p class="font-extrabold text-slate-900">Politeknik Negeri Jakarta</p>
+        </div>
+    </div>
+</article>
 @endsection
 
 @push('scripts')
