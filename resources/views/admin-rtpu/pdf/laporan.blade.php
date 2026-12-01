@@ -389,6 +389,7 @@
                 </p>
             </div>
             <div class="report-meta tabular-nums">
+                <div>Periode: <strong>{{ $periodLabel ?? 'Seluruh Periode Tercatat' }}</strong></div>
                 <div>Tanggal Cetak: <strong>{{ $printedAt->translatedFormat('d F Y, H:i') }} WIB</strong></div>
                 <div>Dicetak Oleh: <strong>{{ $portalUser->name ?? 'Admin RTPU' }}</strong></div>
             </div>
@@ -401,12 +402,13 @@
                 <p class="summary-value">{{ $summary['total_orders'] }} <span class="muted">({{ $summary['b2c_count'] }} B2C / {{ $summary['b2b_count'] }} B2B)</span></p>
             </div>
             <div class="summary-box">
-                <p class="summary-label">Menunggu Validasi</p>
-                <p class="summary-value">{{ $summary['pending_count'] }} Pesanan</p>
+                <p class="summary-label">Estimasi DPP Bersih</p>
+                <p class="summary-value">Rp {{ number_format($summary['total_dpp'] ?? 0, 0, ',', '.') }}</p>
             </div>
             <div class="summary-box">
-                <p class="summary-label">Produk Menunggu Kurasi</p>
-                <p class="summary-value">{{ $summary['pending_curation'] }} Usulan</p>
+                <p class="summary-label">Total PPN 11% &amp; PPh 23</p>
+                <p class="summary-value">Rp {{ number_format($summary['total_ppn'] ?? 0, 0, ',', '.') }}</p>
+                <p class="muted" style="margin: 2px 0 0 0;">PPh 23: Rp {{ number_format($summary['total_pph23'] ?? 0, 0, ',', '.') }} &bull; e-Meterai: Rp {{ number_format($summary['total_emeterai'] ?? 0, 0, ',', '.') }}</p>
             </div>
             <div class="summary-box">
                 <p class="summary-label">Pendapatan Lunas (BLU)</p>
@@ -446,9 +448,9 @@
                         $customerSub = $ord->segment === 'b2b'
                             ? ('NPWP: ' . ($ord->user?->npwp ?? '-'))
                             : ($ord->user?->prodi_unit ?? 'Sivitas PNJ');
-                        $orderVal = $ord->invoice
-                            ? (float) $ord->invoice->grand_total
-                            : round((float) $ord->items->sum('subtotal') * 1.11, 2);
+                        $orderVal = isset($orderFinancials[$ord->id]['grand_total'])
+                            ? (float) $orderFinancials[$ord->id]['grand_total']
+                            : ($ord->invoice ? (float) $ord->invoice->grand_total : round((float) $ord->items->sum('subtotal') * 1.11, 2));
 
                         $typeLabel = match ($ord->order_type) {
                             'ready_stock' => 'Ready Stock',
