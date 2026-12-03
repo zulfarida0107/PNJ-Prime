@@ -121,6 +121,7 @@
                         $statusPills = [
                             'semua' => ['Semua', $kpis['total_proposals']],
                             'menunggu_kurasi' => ['Menunggu Kurasi', $kpis['waiting']],
+                            'menunggu_sk_pimpinan' => ['Menunggu SK Pimpinan', $kpis['waiting_sk'] ?? 0],
                             'revisi' => ['Revisi', $kpis['revisi']],
                             'ditolak' => ['Ditolak', $kpis['ditolak']],
                             'tayang' => ['Lolos & Tayang', $kpis['tayang']],
@@ -204,7 +205,7 @@
                             };
                             $statusBadge = match ($prod->status) {
                                 'menunggu_kurasi_rtpu' => ['Menunggu Kurasi', 'bg-amber-50 text-amber-700 border-amber-200', 'bg-amber-500'],
-                                'menunggu_sk_pimpinan' => ['Menunggu Pengesahan', 'bg-sky-50 text-sky-700 border-sky-200', 'bg-sky-500'],
+                                'menunggu_sk_pimpinan' => ['Menunggu SK Pimpinan', 'bg-sky-50 text-sky-700 border-sky-200', 'bg-sky-500'],
                                 'revisi' => ['Perlu Revisi (P3M)', 'bg-orange-50 text-orange-700 border-orange-200', 'bg-orange-500'],
                                 'tayang' => ['Lolos & Tayang', 'bg-emerald-50 text-emerald-700 border-emerald-200', 'bg-emerald-500'],
                                 'ditolak' => ['Ditolak', 'bg-rose-50 text-rose-700 border-rose-200', 'bg-rose-500'],
@@ -278,13 +279,15 @@
                                         <span>Pratinjau</span>
                                     </button>
 
-                                    @if ($prod->status !== 'tayang')
+                                    @if (! in_array($prod->status, ['tayang', 'menunggu_sk_pimpinan'], true))
                                         <button type="button" onclick='openKurasiApproveModal(@json($payload))'
                                                 class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#00877A] hover:bg-[#006E63] text-white text-[11px] font-bold shadow-xs transition-all active:scale-95">
                                             <svg width="13" height="13" class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
                                             <span>Teruskan ke Pimpinan</span>
                                         </button>
+                                    @endif
 
+                                    @if ($prod->status !== 'tayang')
                                         <button type="button" onclick='openKurasiRejectModal(@json($payload))'
                                                 class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-600 text-white text-[11px] font-bold shadow-xs transition-all active:scale-95">
                                             <svg width="13" height="13" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10"/></svg>
@@ -331,7 +334,7 @@
             <div>
                 <p class="text-[12.5px] font-extrabold text-slate-900">Standar Kurasi Produk BLU Politeknik Negeri Jakarta</p>
                 <p class="text-[11.5px] text-slate-600 mt-0.5">
-                    Setiap produk riset &amp; fasilitas lab yang disetujui akan langsung ditayangkan di Katalog Publik &amp; Portal Mitra B2B dengan skema pembayaran <strong>100% Lunas</strong>.
+                    Setiap produk riset &amp; fasilitas lab yang lolos kurasi teknis RTPU akan diteruskan ke Pimpinan RTPU untuk pengesahan SK Tarif sebelum ditayangkan di Katalog Publik &amp; Portal Mitra B2B dengan skema pembayaran <strong>100% Lunas</strong>.
                 </p>
             </div>
         </div>
@@ -403,9 +406,10 @@
 
         const approveBtn = document.getElementById('kpOpenApproveBtn');
         const rejectBtn = document.getElementById('kpOpenRejectBtn');
-        const canCurate = data.status !== 'tayang';
-        approveBtn.classList.toggle('hidden', !canCurate);
-        rejectBtn.classList.toggle('hidden', !canCurate);
+        const canForward = data.status !== 'tayang' && data.status !== 'menunggu_sk_pimpinan';
+        const canRevise = data.status !== 'tayang';
+        approveBtn.classList.toggle('hidden', !canForward);
+        rejectBtn.classList.toggle('hidden', !canRevise);
 
         approveBtn.onclick = function () {
             closeModal('modalKurasiPreview');

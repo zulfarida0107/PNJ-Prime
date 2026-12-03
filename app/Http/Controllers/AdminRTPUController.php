@@ -1140,7 +1140,8 @@ class AdminRTPUController extends Controller
         $search = trim((string) $request->query('q', ''));
 
         $kpis = [
-            'waiting' => Product::whereIn('status', ['menunggu_kurasi_rtpu', 'menunggu_sk_pimpinan'])->count(),
+            'waiting' => Product::where('status', 'menunggu_kurasi_rtpu')->count(),
+            'waiting_sk' => Product::where('status', 'menunggu_sk_pimpinan')->count(),
             'revisi' => Product::where('status', 'revisi')->count(),
             'tayang' => Product::where('status', 'tayang')->count(),
             'ditolak' => Product::where('status', 'ditolak')->count(),
@@ -1160,8 +1161,8 @@ class AdminRTPUController extends Controller
             ->latest('updated_at');
 
         if ($statusFilter === 'menunggu_kurasi') {
-            $query->whereIn('status', ['menunggu_kurasi_rtpu', 'menunggu_sk_pimpinan']);
-        } elseif (in_array($statusFilter, ['revisi', 'ditolak', 'tayang', 'draft'], true)) {
+            $query->where('status', 'menunggu_kurasi_rtpu');
+        } elseif (in_array($statusFilter, ['menunggu_sk_pimpinan', 'revisi', 'ditolak', 'tayang', 'draft'], true)) {
             $query->where('status', $statusFilter);
         }
 
@@ -1199,11 +1200,25 @@ class AdminRTPUController extends Controller
     }
 
     /**
-     * Setujui & Tayangkan Produk ke Katalog Publik & Mitra (Modal 04a).
+     * Loloskan Kurasi Teknis & Teruskan Produk ke Pimpinan RTPU untuk Pengesahan SK Tarif (Modal 04a).
      */
     public function approveKurasi(Request $request, Product $product): RedirectResponse
     {
         $portalUser = $this->resolvePortalUser();
+
+        if ($product->status === 'tayang') {
+            return back()->with(
+                'error',
+                "Produk \"{$product->name}\" ({$product->code}) sudah disahkan dan sedang tayang di Katalog Publik & Mitra."
+            );
+        }
+
+        if ($product->status === 'menunggu_sk_pimpinan') {
+            return back()->with(
+                'success',
+                "Produk \"{$product->name}\" ({$product->code}) sudah berada pada antrean Otorisasi SK Tarif & HPP Pimpinan RTPU."
+            );
+        }
 
         $validated = $request->validate([
             'show_price' => ['nullable', 'boolean'],
@@ -1213,18 +1228,18 @@ class AdminRTPUController extends Controller
         $showPrice = $request->boolean('show_price', true);
         $noteInput = trim((string) ($validated['curation_notes'] ?? ''));
         $approvalNote = $noteInput !== ''
-            ? 'Disetujui & ditayangkan oleh ' . $portalUser->name . ': ' . $noteInput
-            : 'Disetujui & ditayangkan oleh Admin RTPU (' . $portalUser->name . '). Produk kini aktif di Katalog Publik & Mitra.';
+            ? 'Lolos kurasi teknis RTPU (' . $portalUser->name . ') dan diteruskan ke Pimpinan RTPU untuk pengesahan SK Tarif: ' . $noteInput
+            : 'Lolos kurasi teknis Admin RTPU (' . $portalUser->name . ') dan diteruskan ke Pimpinan RTPU untuk pengesahan SK Tarif & HPP.';
 
         $product->update([
-            'status' => 'tayang',
+            'status' => 'menunggu_sk_pimpinan',
             'show_price' => $showPrice,
             'curation_notes' => $this->appendAdminNote($product->curation_notes, $approvalNote),
         ]);
 
         return back()->with(
             'success',
-            "Produk \"{$product->name}\" ({$product->code}) berhasil disetujui dan kini tayang di Katalog Publik & Mitra PNJ Prime."
+            "Produk \"{$product->name}\" ({$product->code}) lolos kurasi teknis RTPU dan telah diteruskan ke Pimpinan RTPU untuk pengesahan SK Tarif."
         );
     }
 
@@ -1918,7 +1933,7 @@ class AdminRTPUController extends Controller
         $statusMeta = match ($product->status) {
             'tayang' => ['Tayang di Katalog', 'emerald'],
             'menunggu_kurasi_rtpu' => ['Menunggu Kurasi', 'amber'],
-            'menunggu_sk_pimpinan' => ['Menunggu Pengesahan', 'sky'],
+            'menunggu_sk_pimpinan' => ['Menunggu SK Pimpinan', 'sky'],
             'revisi' => ['Perlu Revisi', 'orange'],
             'draft' => ['Arsip / Nonaktif', 'slate'],
             'ditolak' => ['Ditolak', 'rose'],
@@ -2565,60 +2580,117 @@ class AdminRTPUController extends Controller
         ];
     }
 
+    protected function rtpuThreadsFilePath(): string
+    {
+        return storage_path('app/private/rtpu_b2b_threads_v2.json');
+    }
+
+    protected function rtpuNegoLogsFilePath(): string
+    {
+        return storage_path('app/private/rtpu_b2b_nego_logs_v2.json');
+    }
+
+    protected function readSharedJsonFile(string $path): ?array
+    {
+        if (! is_file($path)) {
+            return null;
+        }
+
+        $raw = @file_get_contents($path);
+        if ($raw === false || trim($raw) === '') {
+            return null;
+        }
+
+        $decoded = json_decode($raw, true);
+        if (json_last_error() !== JSON_ERROR_NONE || ! is_array($decoded)) {
+            return null;
+        }
+
+        return $decoded;
+    }
+
+    protected function writeSharedJsonFile(string $path, array $data): void
+    {
+        $directory = dirname($path);
+        if (! is_dir($directory)) {
+            @mkdir($directory, 0775, true);
+        }
+
+        $encoded = json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        if ($encoded !== false) {
+            @file_put_contents($path, $encoded, LOCK_EX);
+        }
+    }
+
     protected function getPusatPesanThreads(): array
     {
-        $threads = session('rtpu_b2b_threads_v2');
+        $threads = $this->readSharedJsonFile($this->rtpuThreadsFilePath());
         if (! is_array($threads) || empty($threads)) {
             $threads = $this->defaultPusatPesanThreads();
-            session(['rtpu_b2b_threads_v2' => $threads]);
+            $this->savePusatPesanThreads($threads);
         }
 
         return $threads;
     }
 
+    protected function savePusatPesanThreads(array $threads): void
+    {
+        $this->writeSharedJsonFile($this->rtpuThreadsFilePath(), $threads);
+    }
+
+    protected function defaultPusatPesanLogs(): array
+    {
+        return [
+            [
+                'ref_code' => '#INV-ADJ-ONGKIR-2026-092',
+                'order_code' => '#ORD-B2B-2026-092',
+                'company' => 'PT Inovasi Teknologi Nusantara',
+                'expedition' => 'Kargo Rekanan / Ekspedisi Pihak Ketiga',
+                'original_cost' => 1250000,
+                'new_cost' => 450000,
+                'savings' => 800000,
+                'admin_name' => 'Hendra Kusuma, S.T.',
+                'timestamp' => '28 Okt 2026, 10:46 WIB',
+            ],
+            [
+                'ref_code' => '#INV-ADJ-ONGKIR-2026-089',
+                'order_code' => '#ORD-B2B-2026-089',
+                'company' => 'PT Wijaya Karya Beton Tbk',
+                'expedition' => 'Kargo Rekanan / Ekspedisi Pihak Ketiga',
+                'original_cost' => 1600000,
+                'new_cost' => 650000,
+                'savings' => 950000,
+                'admin_name' => 'Hendra Kusuma, S.T.',
+                'timestamp' => '28 Okt 2026, 09:30 WIB',
+            ],
+            [
+                'ref_code' => '#INV-ADJ-ONGKIR-2026-081',
+                'order_code' => '#ORD-B2B-2026-081',
+                'company' => 'PT Astra Otoparts Divisi R&D',
+                'expedition' => 'Ambil Mandiri (Self Pick-Up di Gedung RTPU PNJ Depok)',
+                'original_cost' => 450000,
+                'new_cost' => 0,
+                'savings' => 450000,
+                'admin_name' => 'Hendra Kusuma, S.T.',
+                'timestamp' => '27 Okt 2026, 14:12 WIB',
+            ],
+        ];
+    }
+
     protected function getPusatPesanLogs(): array
     {
-        $logs = session('rtpu_nego_logs_v2');
+        $logs = $this->readSharedJsonFile($this->rtpuNegoLogsFilePath());
         if (! is_array($logs)) {
-            $logs = [
-                [
-                    'ref_code' => '#INV-ADJ-ONGKIR-2026-092',
-                    'order_code' => '#ORD-B2B-2026-092',
-                    'company' => 'PT Inovasi Teknologi Nusantara',
-                    'expedition' => 'Kargo Rekanan / Ekspedisi Pihak Ketiga',
-                    'original_cost' => 1250000,
-                    'new_cost' => 450000,
-                    'savings' => 800000,
-                    'admin_name' => 'Hendra Kusuma, S.T.',
-                    'timestamp' => '28 Okt 2026, 10:46 WIB',
-                ],
-                [
-                    'ref_code' => '#INV-ADJ-ONGKIR-2026-089',
-                    'order_code' => '#ORD-B2B-2026-089',
-                    'company' => 'PT Wijaya Karya Beton Tbk',
-                    'expedition' => 'Kargo Rekanan / Ekspedisi Pihak Ketiga',
-                    'original_cost' => 1600000,
-                    'new_cost' => 650000,
-                    'savings' => 950000,
-                    'admin_name' => 'Hendra Kusuma, S.T.',
-                    'timestamp' => '28 Okt 2026, 09:30 WIB',
-                ],
-                [
-                    'ref_code' => '#INV-ADJ-ONGKIR-2026-081',
-                    'order_code' => '#ORD-B2B-2026-081',
-                    'company' => 'PT Astra Otoparts Divisi R&D',
-                    'expedition' => 'Ambil Mandiri (Self Pick-Up di Gedung RTPU PNJ Depok)',
-                    'original_cost' => 450000,
-                    'new_cost' => 0,
-                    'savings' => 450000,
-                    'admin_name' => 'Hendra Kusuma, S.T.',
-                    'timestamp' => '27 Okt 2026, 14:12 WIB',
-                ],
-            ];
-            session(['rtpu_nego_logs_v2' => $logs]);
+            $logs = $this->defaultPusatPesanLogs();
+            $this->savePusatPesanLogs($logs);
         }
 
         return $logs;
+    }
+
+    protected function savePusatPesanLogs(array $logs): void
+    {
+        $this->writeSharedJsonFile($this->rtpuNegoLogsFilePath(), $logs);
     }
 
     /**
@@ -2671,7 +2743,7 @@ class AdminRTPUController extends Controller
     }
 
     /**
-     * Kirim balasan pesan teks ke Mitra B2B pada thread aktif (tersimpan di session).
+     * Kirim balasan pesan teks ke Mitra B2B pada thread aktif (tersimpan persisten di JSON bersama).
      */
     public function sendPesan(Request $request): RedirectResponse
     {
@@ -2702,11 +2774,15 @@ class AdminRTPUController extends Controller
         $threads[$threadId]['last_message'] = 'Anda: "' . Str::limit($body, 55) . '"';
         $threads[$threadId]['time_label'] = 'Baru saja';
 
-        session(['rtpu_b2b_threads_v2' => $threads]);
+        $updatedThread = $threads[$threadId];
+        unset($threads[$threadId]);
+        $threads = [$threadId => $updatedThread] + $threads;
+
+        $this->savePusatPesanThreads($threads);
 
         return redirect()
             ->route('admin.rtpu.pusat-pesan', ['thread' => $threadId])
-            ->with('success', 'Pesan berhasil dikirim ke ' . $threads[$threadId]['company'] . '.');
+            ->with('success', 'Pesan berhasil dikirim ke ' . $updatedThread['company'] . '.');
     }
 
     /**
@@ -2774,13 +2850,17 @@ class AdminRTPUController extends Controller
             : 'Penyesuaian ongkir diterbitkan: Rp ' . number_format($newCost, 0, ',', '.');
         $threads[$threadId]['time_label'] = 'Baru saja';
 
-        session(['rtpu_b2b_threads_v2' => $threads]);
+        $updatedThread = $threads[$threadId];
+        unset($threads[$threadId]);
+        $threads = [$threadId => $updatedThread] + $threads;
+
+        $this->savePusatPesanThreads($threads);
 
         $logs = $this->getPusatPesanLogs();
         array_unshift($logs, [
             'ref_code' => $refCode,
-            'order_code' => $threads[$threadId]['order_code'],
-            'company' => $threads[$threadId]['company'],
+            'order_code' => $updatedThread['order_code'],
+            'company' => $updatedThread['company'],
             'expedition' => $validated['expedition'],
             'original_cost' => $originalCost,
             'new_cost' => $newCost,
@@ -2788,11 +2868,11 @@ class AdminRTPUController extends Controller
             'admin_name' => $portalUser->name,
             'timestamp' => now()->translatedFormat('d M Y, H:i') . ' WIB',
         ]);
-        session(['rtpu_nego_logs_v2' => $logs]);
+        $this->savePusatPesanLogs($logs);
 
         return redirect()
             ->route('admin.rtpu.pusat-pesan', ['thread' => $threadId])
-            ->with('success', "Penyesuaian tarif ongkir ({$refCode}) sebesar Rp " . number_format($newCost, 0, ',', '.') . " ({$displayExpedition}) berhasil diterbitkan untuk {$threads[$threadId]['company']}.");
+            ->with('success', "Penyesuaian tarif ongkir ({$refCode}) sebesar Rp " . number_format($newCost, 0, ',', '.') . " ({$displayExpedition}) berhasil diterbitkan untuk {$updatedThread['company']}.");
     }
 
     /* =====================================================================

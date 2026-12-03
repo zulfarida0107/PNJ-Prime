@@ -2227,62 +2227,235 @@ class MitraB2BController extends Controller
         return $items;
     }
 
+    protected function rtpuThreadsFilePath(): string
+    {
+        return storage_path('app/private/rtpu_b2b_threads_v2.json');
+    }
+
+    protected function rtpuNegoLogsFilePath(): string
+    {
+        return storage_path('app/private/rtpu_b2b_nego_logs_v2.json');
+    }
+
+    protected function readSharedJsonFile(string $path): ?array
+    {
+        if (! is_file($path)) {
+            return null;
+        }
+
+        $raw = @file_get_contents($path);
+        if ($raw === false || trim($raw) === '') {
+            return null;
+        }
+
+        $decoded = json_decode($raw, true);
+        if (json_last_error() !== JSON_ERROR_NONE || ! is_array($decoded)) {
+            return null;
+        }
+
+        return $decoded;
+    }
+
+    protected function writeSharedJsonFile(string $path, array $data): void
+    {
+        $directory = dirname($path);
+        if (! is_dir($directory)) {
+            @mkdir($directory, 0775, true);
+        }
+
+        $encoded = json_encode($data, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        if ($encoded !== false) {
+            @file_put_contents($path, $encoded, LOCK_EX);
+        }
+    }
+
+    protected function saveSyncedRtpuThreads(array $threads): void
+    {
+        $this->writeSharedJsonFile($this->rtpuThreadsFilePath(), $threads);
+    }
+
+    protected function defaultSyncedRtpuThreads(): array
+    {
+        return [
+            'pt-itn' => [
+                'id' => 'pt-itn',
+                'initials' => 'ITN',
+                'company' => 'PT Inovasi Teknologi Nusantara',
+                'pic' => 'Budi Santoso',
+                'phone' => '0812-9876-5432',
+                'order_code' => '#ORD-B2B-2026-092',
+                'status' => 'nego_ongkir',
+                'product_summary' => 'Modul IoT Smart Monitoring (10 Unit)',
+                'weight_kg' => 85,
+                'destination' => 'GIIC Delta Silicon, Cikarang',
+                'original_shipping' => 1250000,
+                'original_expedition' => 'Tarif Ekspedisi Otomatis',
+                'adjusted_shipping' => 450000,
+                'selected_expedition' => 'Kargo Rekanan / Ekspedisi Pihak Ketiga',
+                'last_message' => 'Admin RTPU menerbitkan penyesuaian ongkir Kargo Rekanan sebesar Rp 450.000.',
+                'time_label' => 'Baru saja',
+                'date_label' => 'Hari ini, ' . now()->locale('id')->translatedFormat('d F Y'),
+                'messages' => [
+                    [
+                        'type' => 'mitra',
+                        'sender' => 'Budi Santoso (PT Inovasi Teknologi Nusantara)',
+                        'time' => '10:42 WIB',
+                        'body' => 'Selamat siang Admin RTPU, kami ingin memesan 10 unit Modul IoT Smart Monitoring untuk dikirim ke kawasan industri Cikarang. Di sistem ongkir ekspedisi otomatis terhitung cukup besar, apakah bisa diajukan penyesuaian tarif menggunakan kargo rekanan pihak ketiga?',
+                    ],
+                    [
+                        'type' => 'admin',
+                        'sender' => 'Admin RTPU (Hendra Kusuma)',
+                        'time' => '10:45 WIB',
+                        'body' => 'Selamat siang Pak Budi. Setelah kami cek berat total 85 kg dan rute Cikarang, kami bisa bantu alihkan ke Kargo Rekanan / Ekspedisi Pihak Ketiga (Indah Cargo) dengan tarif khusus Rp 450.000. Kami terbitkan nota penyesuaian ongkirnya sekarang ya Pak.',
+                    ],
+                    [
+                        'type' => 'shipping_adjustment',
+                        'ref_code' => '#INV-ADJ-ONGKIR-2026-092',
+                        'status_badge' => 'Menunggu Checkout Mitra',
+                        'new_cost' => 450000,
+                        'savings' => 800000,
+                        'expedition' => 'Kargo Rekanan / Ekspedisi Pihak Ketiga',
+                        'note' => 'Indah Cargo — termasuk packing kayu standar laboratorium & asuransi pengiriman.',
+                        'time' => '10:46 WIB',
+                    ],
+                ],
+            ],
+            'pt-wika' => [
+                'id' => 'pt-wika',
+                'initials' => 'WKB',
+                'company' => 'PT Wijaya Karya Beton Tbk',
+                'pic' => 'Pratama Putra',
+                'phone' => '0813-4411-9020',
+                'order_code' => '#ORD-B2B-2026-089',
+                'status' => 'tarif_disesuaikan',
+                'product_summary' => 'Jasa Uji Kuat Tekan & Karakterisasi Beton (15 Sampel)',
+                'weight_kg' => 140,
+                'destination' => 'Kawasan Industri KIIC, Karawang',
+                'original_shipping' => 1600000,
+                'original_expedition' => 'JNE Trucking Standard',
+                'adjusted_shipping' => 650000,
+                'selected_expedition' => 'Kargo Rekanan / Ekspedisi Pihak Ketiga',
+                'last_message' => 'Pratama: "Terima kasih, invoice revisi ongkir sudah kami terima dan segera diproses."',
+                'time_label' => '1 jam lalu',
+                'date_label' => 'Hari ini, 28 Oktober 2026',
+                'messages' => [
+                    [
+                        'type' => 'mitra',
+                        'sender' => 'Pratama Putra (PT Wijaya Karya Beton Tbk)',
+                        'time' => '09:15 WIB',
+                        'body' => 'Halo Admin RTPU, untuk pengembalian 15 spesimen uji beton ke pabrik Karawang apakah bisa memakai kargo rekanan pihak ketiga agar biaya kargo lebih efisien?',
+                    ],
+                    [
+                        'type' => 'admin',
+                        'sender' => 'Admin RTPU (Hendra Kusuma)',
+                        'time' => '09:28 WIB',
+                        'body' => 'Bisa Pak Pratama, kami jadwalkan pengiriman via Dakotacargo rekanan PNJ besok pagi dengan tarif Rp 650.000 sudah termasuk bongkar muat dan packing aman.',
+                    ],
+                    [
+                        'type' => 'shipping_adjustment',
+                        'ref_code' => '#INV-ADJ-ONGKIR-2026-089',
+                        'status_badge' => 'Disepakati Mitra',
+                        'new_cost' => 650000,
+                        'savings' => 950000,
+                        'expedition' => 'Kargo Rekanan / Ekspedisi Pihak Ketiga',
+                        'note' => 'Dakotacargo Kargo Darat — pengantaran disertai BAST resmi BLU PNJ.',
+                        'time' => '09:30 WIB',
+                    ],
+                    [
+                        'type' => 'mitra',
+                        'sender' => 'Pratama Putra (PT Wijaya Karya Beton Tbk)',
+                        'time' => '09:41 WIB',
+                        'body' => 'Terima kasih, invoice revisi ongkir sudah kami terima dan segera kami lunasi 100% via VA Mandiri BLU.',
+                    ],
+                ],
+            ],
+            'pt-dharma' => [
+                'id' => 'pt-dharma',
+                'initials' => 'DPT',
+                'company' => 'PT Dharma Polimetal Tbk',
+                'pic' => 'Sutrisno',
+                'phone' => '0811-8890-3321',
+                'order_code' => '#ORD-B2B-2026-095',
+                'status' => 'nego_ongkir',
+                'product_summary' => 'Fabrikasi Komponen Presisi CNC 5-Axis (20 Unit)',
+                'weight_kg' => 110,
+                'destination' => 'Kawasan Industri Jababeka, Cikarang Barat',
+                'original_shipping' => 1450000,
+                'original_expedition' => 'JNE Trucking Standard',
+                'adjusted_shipping' => null,
+                'selected_expedition' => 'Kargo Rekanan / Ekspedisi Pihak Ketiga',
+                'last_message' => 'Sutrisno: "Halo admin, untuk pengiriman 20 komponen CNC apakah bisa nego ongkir?"',
+                'time_label' => '2 jam lalu',
+                'date_label' => 'Hari ini, 28 Oktober 2026',
+                'messages' => [
+                    [
+                        'type' => 'mitra',
+                        'sender' => 'Sutrisno (PT Dharma Polimetal Tbk)',
+                        'time' => '08:20 WIB',
+                        'body' => 'Halo admin, untuk pengiriman 20 komponen presisi CNC 5-Axis ke Cikarang Barat berat total sekitar 110 kg. Ongkir sistem Rp 1.450.000, apakah bisa dinegosiasikan menggunakan ekspedisi pihak ketiga atau kami ambil mandiri di Gedung RTPU PNJ Depok?',
+                    ],
+                ],
+            ],
+            'pt-astra' => [
+                'id' => 'pt-astra',
+                'initials' => 'AOP',
+                'company' => 'PT Astra Otoparts Divisi R&D',
+                'pic' => 'Rian Hidayat',
+                'phone' => '0812-7700-4521',
+                'order_code' => '#ORD-B2B-2026-081',
+                'status' => 'terkirim',
+                'product_summary' => 'Paket Cetak Katalog Teknis & Suvenir Promosi TGP (250 Set)',
+                'weight_kg' => 28,
+                'destination' => 'Ambil Mandiri — Gedung RTPU PNJ Depok',
+                'original_shipping' => 450000,
+                'original_expedition' => 'JNE Trucking Standard',
+                'adjusted_shipping' => 0,
+                'selected_expedition' => 'Ambil Mandiri (Self Pick-Up di Gedung RTPU PNJ Depok)',
+                'last_message' => 'Rian: "Paket cetak & suvenir telah kami ambil langsung di Gedung RTPU dengan aman."',
+                'time_label' => 'Kemarin',
+                'date_label' => 'Kemarin, 27 Oktober 2026',
+                'messages' => [
+                    [
+                        'type' => 'mitra',
+                        'sender' => 'Rian Hidayat (PT Astra Otoparts Divisi R&D)',
+                        'time' => '14:10 WIB',
+                        'body' => 'Selamat siang Admin RTPU, paket cetak katalog teknis & suvenir Jurusan TGP telah kami ambil langsung di Gedung RTPU PNJ Depok dengan kondisi lengkap dan aman. Terima kasih atas opsi ambil mandiri Rp 0-nya.',
+                    ],
+                    [
+                        'type' => 'shipping_adjustment',
+                        'ref_code' => '#INV-ADJ-ONGKIR-2026-081',
+                        'status_badge' => 'Selesai Diambil',
+                        'new_cost' => 0,
+                        'savings' => 450000,
+                        'expedition' => 'Ambil Mandiri — Gedung RTPU PNJ Depok',
+                        'note' => 'Tarif Rp 0 — Pengambilan langsung oleh kurir internal mitra di loket Gedung RTPU PNJ Depok.',
+                        'time' => '14:12 WIB',
+                    ],
+                    [
+                        'type' => 'admin',
+                        'sender' => 'Admin RTPU (Hendra Kusuma)',
+                        'time' => '14:25 WIB',
+                        'body' => 'Sama-sama Pak Rian. BAST digital dan faktur pajak telah terarsip pada sistem BLU PNJ Prime.',
+                    ],
+                ],
+            ],
+        ];
+    }
+
     /**
-     * Inisialisasi & sinkronisasi thread Pusat Pesan dua arah dengan AdminRTPUController (`session('rtpu_b2b_threads_v2')`).
+     * Inisialisasi & sinkronisasi thread Pusat Pesan dua arah dengan AdminRTPUController (`storage/app/private/rtpu_b2b_threads_v2.json`).
      */
     protected function loadSyncedRtpuThreads(PortalUser $mitra): array
     {
-        $threads = session('rtpu_b2b_threads_v2');
+        $threads = $this->readSharedJsonFile($this->rtpuThreadsFilePath());
+        $dirty = false;
 
         if (! is_array($threads) || empty($threads)) {
-            $threads = [
-                'pt-itn' => [
-                    'id' => 'pt-itn',
-                    'initials' => 'ITN',
-                    'company' => 'PT Inovasi Teknologi Nusantara',
-                    'pic' => 'Budi Santoso',
-                    'phone' => '0812-9876-5432',
-                    'order_code' => '#ORD-B2B-2026-092',
-                    'status' => 'nego_ongkir',
-                    'product_summary' => 'Modul IoT Smart Monitoring (10 Unit)',
-                    'weight_kg' => 85,
-                    'destination' => 'GIIC Delta Silicon, Cikarang',
-                    'original_shipping' => 1250000,
-                    'original_expedition' => 'Tarif Ekspedisi Otomatis',
-                    'adjusted_shipping' => 450000,
-                    'selected_expedition' => 'Kargo Rekanan / Ekspedisi Pihak Ketiga',
-                    'last_message' => 'Admin RTPU menerbitkan penyesuaian ongkir Kargo Rekanan sebesar Rp 450.000.',
-                    'time_label' => 'Baru saja',
-                    'date_label' => 'Hari ini, ' . now()->locale('id')->translatedFormat('d F Y'),
-                    'messages' => [
-                        [
-                            'type' => 'mitra',
-                            'sender' => 'Budi Santoso (PT Inovasi Teknologi Nusantara)',
-                            'time' => '10:42 WIB',
-                            'body' => 'Selamat siang Admin RTPU, kami ingin memesan 10 unit Modul IoT Smart Monitoring untuk dikirim ke kawasan industri Cikarang. Di sistem ongkir ekspedisi otomatis terhitung cukup besar, apakah bisa diajukan penyesuaian tarif menggunakan kargo rekanan pihak ketiga?',
-                        ],
-                        [
-                            'type' => 'admin',
-                            'sender' => 'Admin RTPU (Hendra Kusuma)',
-                            'time' => '10:45 WIB',
-                            'body' => 'Selamat siang Pak Budi. Setelah kami cek berat total 85 kg dan rute Cikarang, kami bisa bantu alihkan ke Kargo Rekanan / Ekspedisi Pihak Ketiga (Indah Cargo) dengan tarif khusus Rp 450.000. Kami terbitkan nota penyesuaian ongkirnya sekarang ya Pak.',
-                        ],
-                        [
-                            'type' => 'shipping_adjustment',
-                            'ref_code' => '#INV-ADJ-ONGKIR-2026-092',
-                            'status_badge' => 'Menunggu Checkout Mitra',
-                            'new_cost' => 450000,
-                            'savings' => 800000,
-                            'expedition' => 'Kargo Rekanan / Ekspedisi Pihak Ketiga',
-                            'note' => 'Indah Cargo — termasuk packing kayu standar laboratorium & asuransi pengiriman.',
-                            'time' => '10:46 WIB',
-                        ],
-                    ],
-                ],
-            ];
+            $threads = $this->defaultSyncedRtpuThreads();
+            $dirty = true;
         }
 
-        // Pastikan seluruh pesanan nyata milik Mitra login juga memiliki thread sinkron di `rtpu_b2b_threads_v2`
+        // Pastikan seluruh pesanan nyata milik Mitra login juga memiliki thread sinkron di `rtpu_b2b_threads_v2.json`
         $companyName = $mitra->company_name ?: 'PT Inovasi Teknologi Nusantara';
         $picName = $mitra->name ?: 'Budi Santoso';
         $initials = collect(preg_split('/\s+/', trim($companyName)))
@@ -2303,8 +2476,11 @@ class MitraB2BController extends Controller
             foreach ($mitraOrders as $ord) {
                 $tid = 'ord-' . $ord->id;
                 if (isset($threads[$tid])) {
-                    $threads[$tid]['order_id'] = $ord->id;
-                    $threads[$tid]['order_type'] = $ord->order_type;
+                    if (($threads[$tid]['order_id'] ?? null) !== $ord->id || ($threads[$tid]['order_type'] ?? null) !== $ord->order_type) {
+                        $threads[$tid]['order_id'] = $ord->id;
+                        $threads[$tid]['order_type'] = $ord->order_type;
+                        $dirty = true;
+                    }
                     continue;
                 }
 
@@ -2364,10 +2540,13 @@ class MitraB2BController extends Controller
                         ],
                     ],
                 ];
+                $dirty = true;
             }
         }
 
-        session(['rtpu_b2b_threads_v2' => $threads]);
+        if ($dirty || ! is_file($this->rtpuThreadsFilePath())) {
+            $this->saveSyncedRtpuThreads($threads);
+        }
 
         return $threads;
     }
@@ -2572,7 +2751,11 @@ class MitraB2BController extends Controller
         $allThreads[$threadId]['last_message'] = $picName . ': "' . Str::limit($body, 70) . '"';
         $allThreads[$threadId]['time_label'] = 'Baru saja';
 
-        session(['rtpu_b2b_threads_v2' => $allThreads]);
+        $updatedThread = $allThreads[$threadId];
+        unset($allThreads[$threadId]);
+        $allThreads = [$threadId => $updatedThread] + $allThreads;
+
+        $this->saveSyncedRtpuThreads($allThreads);
 
         // Catat ringkasan koordinasi ke `orders.notes` jika thread terhubung ke pesanan nyata di DB
         $linkedOrderId = isset($allThreads[$threadId]['order_id']) ? (int) $allThreads[$threadId]['order_id'] : 0;
@@ -2636,7 +2819,7 @@ class MitraB2BController extends Controller
         $isNego = $validated['topic_category'] === 'nego_ongkir';
         $isLab = $validated['topic_category'] === 'lab_reservation' || ($linkedOrder?->order_type === 'lab_reservation');
 
-        $allThreads[$tid] = [
+        $newThread = [
             'id' => $tid,
             'order_id' => $linkedOrder?->id,
             'order_type' => $linkedOrder?->order_type ?? ($isLab ? 'lab_reservation' : 'pre_order'),
@@ -2666,7 +2849,9 @@ class MitraB2BController extends Controller
             ],
         ];
 
-        session(['rtpu_b2b_threads_v2' => $allThreads]);
+        $allThreads = [$tid => $newThread] + $allThreads;
+
+        $this->saveSyncedRtpuThreads($allThreads);
 
         return redirect()
             ->route('b2b.inbox.index', ['thread' => $tid])
