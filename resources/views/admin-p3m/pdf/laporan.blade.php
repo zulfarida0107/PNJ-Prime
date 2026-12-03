@@ -12,11 +12,13 @@
     <style>
         @page {
             size: A4 landscape;
-            margin: 15mm;
+            margin: 12mm;
         }
 
         * {
             box-sizing: border-box;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
         }
 
         body {
@@ -202,37 +204,6 @@
             color: #0F172A;
         }
 
-        /* Ringkasan Status */
-        .summary-grid {
-            display: grid;
-            grid-template-columns: repeat(6, 1fr);
-            gap: 8px;
-            margin-bottom: 14px;
-        }
-
-        .summary-box {
-            border: 1px solid #CBD5E1;
-            border-radius: 6px;
-            padding: 7px 10px;
-            background: #F8FAFC;
-        }
-
-        .summary-label {
-            font-size: 9px;
-            font-weight: 600;
-            text-transform: uppercase;
-            letter-spacing: 0.4px;
-            color: #475569;
-            margin: 0 0 2px 0;
-        }
-
-        .summary-value {
-            font-size: 15px;
-            font-weight: 800;
-            color: #0F172A;
-            margin: 0;
-        }
-
         /* Tabel Laporan */
         table {
             width: 100%;
@@ -293,7 +264,23 @@
             justify-content: space-between;
             align-items: flex-end;
             margin-top: 22px;
+            break-inside: avoid;
             page-break-inside: avoid;
+        }
+
+        .letterhead,
+        .report-header,
+        tbody tr {
+            break-inside: avoid;
+            page-break-inside: avoid;
+        }
+
+        thead {
+            display: table-header-group;
+        }
+
+        tfoot {
+            display: table-footer-group;
         }
 
         .doc-footnote {
@@ -326,18 +313,45 @@
         }
 
         @media print {
-            body {
-                background: #FFFFFF;
-                padding: 0;
+            * {
+                -webkit-print-color-adjust: exact !important;
+                print-color-adjust: exact !important;
             }
-            .screen-toolbar {
+            html,
+            body {
+                width: 100% !important;
+                max-width: 100% !important;
+                background: #FFFFFF !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                overflow: visible !important;
+            }
+            .screen-toolbar,
+            .no-print {
                 display: none !important;
             }
             .sheet {
-                box-shadow: none;
-                padding: 0;
-                max-width: none;
-                min-height: auto;
+                width: 100% !important;
+                max-width: 100% !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                min-height: auto !important;
+                box-shadow: none !important;
+                overflow: visible !important;
+            }
+            table {
+                width: 100% !important;
+                table-layout: auto;
+            }
+            thead {
+                display: table-header-group !important;
+            }
+            tr,
+            .signature-section,
+            .letterhead,
+            .report-header {
+                break-inside: avoid !important;
+                page-break-inside: avoid !important;
             }
         }
     </style>
@@ -383,34 +397,6 @@
             <div class="report-meta tabular-nums">
                 <div>Tanggal Cetak: <strong>{{ $printedAt->translatedFormat('d F Y, H:i') }} WIB</strong></div>
                 <div>Dicetak Oleh: <strong>{{ $portalUser->name ?? 'Admin P3M' }}</strong></div>
-            </div>
-        </div>
-
-        {{-- Ringkasan Total Produk per Status --}}
-        <div class="summary-grid tabular-nums">
-            <div class="summary-box">
-                <p class="summary-label">Total Tercatat</p>
-                <p class="summary-value">{{ $summary['total'] }}</p>
-            </div>
-            <div class="summary-box">
-                <p class="summary-label">Antrean RTPU / SK</p>
-                <p class="summary-value">{{ $summary['menunggu'] }}</p>
-            </div>
-            <div class="summary-box">
-                <p class="summary-label">Perlu Revisi</p>
-                <p class="summary-value">{{ $summary['revisi'] }}</p>
-            </div>
-            <div class="summary-box">
-                <p class="summary-label">Disetujui &amp; Tayang</p>
-                <p class="summary-value">{{ $summary['tayang'] }}</p>
-            </div>
-            <div class="summary-box">
-                <p class="summary-label">Ditolak / Batal</p>
-                <p class="summary-value">{{ $summary['ditolak'] }}</p>
-            </div>
-            <div class="summary-box">
-                <p class="summary-label">Draf</p>
-                <p class="summary-value">{{ $summary['draft'] }}</p>
             </div>
         </div>
 

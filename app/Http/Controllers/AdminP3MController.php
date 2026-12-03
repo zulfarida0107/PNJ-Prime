@@ -88,7 +88,7 @@ class AdminP3MController extends Controller
         if ($tab === 'diajukan') {
             $query->whereIn('status', ['menunggu_kurasi_rtpu', 'menunggu_sk_pimpinan', 'draft']);
         } elseif ($tab === 'revisi') {
-            $query->where('status', 'revisi');
+            $query->whereIn('status', ['revisi', 'ditolak']);
         } elseif ($tab === 'disetujui') {
             $query->where('status', 'tayang');
         }
@@ -596,6 +596,35 @@ class AdminP3MController extends Controller
     }
 
     /**
+     * Halaman Cetak Khusus Salinan SK Tarif Resmi (Portrait A4 dengan Kop Surat UPA-RTPU PNJ).
+     */
+    public function printSk(Product $product): View
+    {
+        $portalUser = $this->resolvePortalUser();
+        $product->load(['unit', 'category', 'subCategory', 'submitter']);
+
+        $hpp = (float) $product->hpp;
+        $priceB2c = (float) $product->price_b2c;
+        $priceB2b = (float) $product->price_b2b;
+        $marginAmount = max(0, $priceB2c - $hpp);
+        $marginPct = $priceB2c > 0 ? round(($marginAmount / $priceB2c) * 100, 1) : 0.0;
+
+        $skNumber = sprintf('SK-RTPU/PNJ/%s/%03d', now()->format('Y'), $product->id);
+        $catalogCode = sprintf('#KAT-%s-%03d', now()->format('Y'), $product->id);
+
+        return view('admin-p3m.pdf.sk-tarif', [
+            'portalUser' => $portalUser,
+            'product' => $product,
+            'skNumber' => $skNumber,
+            'catalogCode' => $catalogCode,
+            'marginAmount' => $marginAmount,
+            'marginPct' => $marginPct,
+            'approvedAt' => $product->updated_at ?? now(),
+            'printedAt' => now(),
+        ]);
+    }
+
+    /**
      * Ekspor data pengajuan produk ke CSV (kompatibel Excel).
      */
     public function exportCsv(Request $request): StreamedResponse
@@ -614,7 +643,7 @@ class AdminP3MController extends Controller
 
         return response()->streamDownload(function () use ($products) {
             $handle = fopen('php://output', 'w');
-            // UTF-8 BOM agar Excel membaca karakter dengan benar
+            // UTF-8 BOM + pemisah titik koma (;) agar Excel / WPS Office regional Indonesia otomatis memecah kolom
             fwrite($handle, "\xEF\xBB\xBF");
             fputcsv($handle, [
                 'Kode Pengajuan',
@@ -630,7 +659,7 @@ class AdminP3MController extends Controller
                 'Status',
                 'Catatan Kurasi',
                 'Terakhir Diperbarui',
-            ]);
+            ], ';');
 
             foreach ($products as $item) {
                 fputcsv($handle, [
@@ -647,7 +676,7 @@ class AdminP3MController extends Controller
                     $item->status,
                     $item->curation_notes ?? '-',
                     optional($item->updated_at)->format('Y-m-d H:i'),
-                ]);
+                ], ';');
             }
 
             fclose($handle);
