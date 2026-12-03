@@ -140,8 +140,9 @@
                     Kembalikan Revisi / Tolak
                 </button>
                 <button type="button" id="kpOpenApproveBtn"
-                        class="px-4 py-2 rounded-lg bg-[#00877A] hover:bg-[#006E63] text-white text-[12px] font-bold shadow-sm transition-all active:scale-95">
-                    Setujui &amp; Tayangkan
+                        class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#00877A] hover:bg-[#006E63] text-white text-[12px] font-bold shadow-sm transition-all active:scale-95">
+                    <svg width="14" height="14" class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+                    <span>Teruskan ke Pimpinan</span>
                 </button>
             </div>
         </div>
@@ -149,19 +150,19 @@
 </div>
 
 {{-- =======================================================================
-     MODAL 04a: SETUJUI & TAYANGKAN PRODUK (NUANSA PNJ TEAL #00877A)
+     MODAL 04a: TERUSKAN KE PIMPINAN RTPU (NUANSA PNJ TEAL #00877A)
      ======================================================================= --}}
 <div id="modalKurasiApprove" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/55 backdrop-blur-[2px] p-4">
     <div class="bg-white rounded-xl shadow-2xl border border-slate-200 border-t-4 border-t-[#00877A] w-full max-w-[520px] overflow-hidden">
         <div class="px-6 pt-5 pb-3.5 flex items-start justify-between gap-3 border-b border-slate-100">
             <div class="flex items-start gap-3">
                 <div class="w-10 h-10 rounded-xl bg-[#F0FDFA] border border-[#CCFBF1] text-[#00877A] flex items-center justify-center shrink-0">
-                    <svg width="20" height="20" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                    <svg width="20" height="20" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
                 </div>
                 <div>
-                    <h3 class="text-[15.5px] font-extrabold text-slate-900 leading-snug">Setujui &amp; Tayangkan Produk?</h3>
+                    <h3 class="text-[15.5px] font-extrabold text-slate-900 leading-snug">Teruskan Produk ke Pimpinan RTPU?</h3>
                     <p class="text-[12px] text-slate-500 mt-0.5">
-                        Produk akan langsung berstatus <strong>Tayang</strong> dan tampil di Katalog Publik serta Portal Mitra B2B.
+                        Produk yang lolos telaah kurasi teknis akan diteruskan untuk pengesahan SK Tarif Pimpinan RTPU dan penayangan di Katalog PNJ Prime.
                     </p>
                 </div>
             </div>
@@ -199,7 +200,7 @@
             <div>
                 <label for="kaNotes" class="block text-[12px] font-bold text-slate-700 mb-1.5">Catatan Kurasi RTPU (Opsional)</label>
                 <textarea id="kaNotes" name="curation_notes" rows="3"
-                          placeholder="Contoh: Spesifikasi teknis dan tarif resmi BLU telah diverifikasi. Layak tayang di katalog."
+                          placeholder="Contoh: Spesifikasi teknis dan usulan tarif resmi BLU telah diverifikasi. Layak diteruskan ke Pimpinan RTPU."
                           class="w-full px-3.5 py-2.5 text-[12.5px] text-slate-800 bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#00877A]/20 focus:border-[#00877A]"></textarea>
             </div>
 
@@ -210,8 +211,8 @@
                 </button>
                 <button type="submit"
                         class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#00877A] hover:bg-[#006E63] text-white text-[12.5px] font-bold shadow-sm transition-all active:scale-95">
-                    <svg width="15" height="15" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="20 6 9 17 4 12"/></svg>
-                    <span>Konfirmasi &amp; Tayangkan</span>
+                    <svg width="15" height="15" class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+                    <span>Teruskan ke Pimpinan</span>
                 </button>
             </div>
         </form>

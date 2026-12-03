@@ -183,6 +183,12 @@
                     class="px-2 py-1 rounded-md border border-slate-200 bg-slate-50 hover:border-[#00877A] hover:bg-[#E6F4F2] hover:text-[#00877A] text-[10px] font-semibold text-slate-600 transition-colors truncate">
                 Pimpinan RTPU
             </button>
+            <button type="button" data-demo-fill data-target-email="identifier" data-target-password="sso_password"
+                    data-demo-email="direktur@pnj.ac.id" data-demo-password="password123"
+                    class="col-span-2 px-2 py-1 rounded-md border border-slate-200 bg-slate-50 hover:border-[#00877A] hover:bg-[#E6F4F2] hover:text-[#00877A] text-[10px] font-semibold text-slate-600 transition-colors truncate"
+                    title="direktur@pnj.ac.id">
+                Direktur
+            </button>
         </div>
     </div>
 </div>

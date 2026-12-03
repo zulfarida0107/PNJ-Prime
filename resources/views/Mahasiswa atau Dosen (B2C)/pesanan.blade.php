@@ -30,6 +30,7 @@
                 'semua' => ['label' => 'Semua', 'count' => $counts['semua']],
                 'menunggu_pembayaran' => ['label' => 'Menunggu Pembayaran', 'count' => $counts['menunggu_pembayaran']],
                 'diproses' => ['label' => 'Diproses RTPU', 'count' => $counts['diproses']],
+                'siap_diambil' => ['label' => 'Siap Diambil', 'count' => $counts['siap_diambil'] ?? 0],
                 'selesai' => ['label' => 'Selesai', 'count' => $counts['selesai']],
                 'dibatalkan' => ['label' => 'Dibatalkan', 'count' => $counts['dibatalkan']],
             ] as $key => $meta)
@@ -79,13 +80,12 @@
                     $invoice = $order->invoice;
                     $firstItem = $order->items->first();
                     $product = $firstItem?->product;
-                    $statusBadge = match ($order->status) {
-                        'menunggu_pembayaran' => ['label' => 'Menunggu Pembayaran', 'cls' => 'border-amber-200 bg-amber-50 text-amber-700'],
-                        'menunggu_verifikasi' => ['label' => 'Menunggu Verifikasi', 'cls' => 'border-sky-200 bg-sky-50 text-sky-700'],
-                        'diproses', 'siap_diambil' => ['label' => 'Diproses RTPU', 'cls' => 'border-[#00877A]/25 bg-[#00877A]/10 text-[#00877A]'],
-                        'selesai' => ['label' => 'Selesai', 'cls' => 'border-emerald-200 bg-emerald-50 text-emerald-700'],
-                        default => ['label' => 'Dibatalkan', 'cls' => 'border-rose-200 bg-rose-50 text-rose-700'],
-                    };
+                    $statusBadge = \App\Http\Controllers\MahasiswaB2CController::statusMeta($order->status);
+                    $rejectionNote = null;
+                    if ($order->status === 'dibatalkan' && $order->notes && str_contains($order->notes, 'DITOLAK ADMIN RTPU:')) {
+                        $parts = explode('DITOLAK ADMIN RTPU:', $order->notes);
+                        $rejectionNote = trim(strtok(end($parts), "\n"));
+                    }
                 @endphp
                 <article class="rounded-lg border border-slate-200/80 bg-white p-4 shadow-xs transition-all duration-300 hover:-translate-y-1 hover:border-[#00877A]/40 hover:shadow-lg">
                     {{-- Header Card --}}
@@ -97,8 +97,9 @@
                         </div>
 
                         <div class="flex items-center gap-1.5">
-                            <span class="rounded-full border px-2.5 py-0.5 text-[11px] font-bold {{ $statusBadge['cls'] }}">
-                                &bull; {{ $statusBadge['label'] }}
+                            <span class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-bold {{ $statusBadge['badge_cls'] }}">
+                                <span class="h-1.5 w-1.5 rounded-full {{ $statusBadge['dot_cls'] }}"></span>
+                                <span>{{ $statusBadge['label'] }}</span>
                             </span>
                             @if ($order->booking_date && in_array($order->status, ['diproses', 'siap_diambil'], true))
                                 <span class="rounded-full border border-sky-200 bg-sky-50 px-2.5 py-0.5 text-[10px] font-bold text-sky-700">
@@ -108,7 +109,7 @@
                         </div>
                     </div>
 
-                    {{-- Deadline Alert jika Menunggu Pembayaran --}}
+                    {{-- Status Alert Contextual (Sinkron dengan Aksi Admin RTPU) --}}
                     @if ($order->status === 'menunggu_pembayaran' && $invoice?->due_at)
                         <div class="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200/80 bg-amber-50/70 px-3 py-2 text-[11px] font-medium text-amber-800">
                             <span class="inline-flex items-center gap-1.5">
@@ -119,6 +120,42 @@
                                 Selesaikan pembayaran 100% Lunas sebelum: <strong class="tabular-nums">{{ $invoice->due_at->translatedFormat('d M Y, H:i') }} WIB</strong>
                             </span>
                             <span class="rounded bg-white px-2 py-0.5 text-[10px] font-bold text-amber-700">Tanpa DP 50%</span>
+                        </div>
+                    @elseif ($order->status === 'siap_diambil')
+                        <div class="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-teal-200 bg-teal-50/70 px-3 py-2 text-[11px] font-medium text-[#006E63]">
+                            <span class="inline-flex items-center gap-1.5">
+                                <svg width="14" height="14" class="shrink-0 text-[#00877A]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                    <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" />
+                                    <path d="m3.3 7 8.7 5 8.7-5M12 22V12" />
+                                </svg>
+                                <span><strong>Siap Diambil:</strong> Pesanan Anda telah selesai diproses unit RTPU dan siap diambil/digunakan.</span>
+                            </span>
+                            <span class="rounded bg-white px-2 py-0.5 text-[10px] font-bold text-[#00877A]">Update Admin RTPU</span>
+                        </div>
+                    @elseif ($order->status === 'selesai')
+                        <div class="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-[11px] font-medium text-emerald-800">
+                            <span class="inline-flex items-center gap-1.5">
+                                <svg width="14" height="14" class="shrink-0 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+                                    <circle cx="12" cy="12" r="10" />
+                                    <path d="m9 12 2 2 4-4" />
+                                </svg>
+                                <span><strong>Pesanan Selesai:</strong> Transaksi telah diserahterimakan pada <span class="tabular-nums font-semibold">{{ $order->updated_at->translatedFormat('d M Y, H:i') }} WIB</span>.</span>
+                            </span>
+                            <span class="rounded bg-white px-2 py-0.5 text-[10px] font-bold text-emerald-700">E-Nota Tersedia</span>
+                        </div>
+                    @elseif ($order->status === 'dibatalkan')
+                        <div class="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-rose-200 bg-rose-50/70 px-3 py-2 text-[11px] font-medium text-rose-800">
+                            <span class="inline-flex items-center gap-1.5">
+                                <svg width="14" height="14" class="shrink-0 text-rose-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                    <circle cx="12" cy="12" r="10" />
+                                    <line x1="15" y1="9" x2="9" y2="15" />
+                                    <line x1="9" y1="9" x2="15" y2="15" />
+                                </svg>
+                                <span>
+                                    <strong>Pesanan Dibatalkan{{ $rejectionNote ? ' / Ditolak Admin RTPU' : '' }}:</strong>
+                                    {{ $rejectionNote ?: 'Pesanan ini telah dibatalkan dan tagihan tidak lagi berlaku.' }}
+                                </span>
+                            </span>
                         </div>
                     @endif
 
@@ -169,7 +206,9 @@
                     {{-- Footer Actions --}}
                     <div class="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
                         <p class="text-[11px] font-medium text-slate-500">
-                            @if ($invoice?->payment_status === 'paid')
+                            @if ($order->status === 'dibatalkan')
+                                <span class="font-semibold text-rose-600">&times; Transaksi dibatalkan / tidak berlaku</span>
+                            @elseif ($invoice?->payment_status === 'paid')
                                 <span class="text-[#00877A]">&#10003; Pembayaran Terverifikasi ({{ $invoice->payment_method === 'qris' ? 'QRIS BLU PNJ' : 'VA Mandiri BLU' }})</span>
                             @else
                                 Metode: Virtual Account Mandiri BLU / QRIS
@@ -185,9 +224,12 @@
                                 'ready_stock' => route('b2c.ready-stock.pembayaran', ['order' => $order->id]),
                                 default => route('b2c.pembayaran'),
                             };
-                            $primaryActionLabel = match ($order->order_type) {
-                                'lab_reservation' => 'Lacak & QR Pass',
-                                'pre_order' => 'Lacak Pre-Order',
+                            $primaryActionLabel = match (true) {
+                                $order->status === 'siap_diambil' && $order->order_type === 'pre_order' => 'Konfirmasi & Lacak',
+                                $order->status === 'siap_diambil' => 'Lihat Info Pengambilan',
+                                $order->status === 'selesai' => 'Lihat E-Nota & Rincian',
+                                $order->order_type === 'lab_reservation' => 'Lacak & QR Pass',
+                                $order->order_type === 'pre_order' => 'Lacak Pre-Order',
                                 default => 'Lacak Pesanan',
                             };
                         @endphp
@@ -210,6 +252,11 @@
                                 <a href="{{ $payUrl }}"
                                    class="inline-flex items-center gap-1.5 rounded-lg bg-[#00877A] px-3.5 py-1.5 text-xs font-bold text-white shadow-xs transition-all hover:bg-[#006E63] active:scale-95">
                                     Bayar Sekarang
+                                </a>
+                            @elseif ($order->status === 'dibatalkan')
+                                <a href="{{ $detailUrl }}"
+                                   class="rounded-lg border border-rose-200 bg-rose-50/70 px-3.5 py-1.5 text-xs font-bold text-rose-700 transition-all hover:bg-rose-100 active:scale-95">
+                                    Lihat Rincian Pembatalan
                                 </a>
                             @else
                                 <a href="{{ $detailUrl }}"

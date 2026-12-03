@@ -5,22 +5,31 @@
 
 @section('content')
 @php
-    // Mapping 5 State Pre-Order dalam 1 file Blade (State A–E)
+    // Mapping 6 State Pre-Order dalam 1 file Blade (State A–E + X Dibatalkan)
     $state = match ($effectiveStatus) {
         'menunggu_verifikasi' => 'A',
         'menunggu_pembayaran' => 'B',
         'diproses' => 'C',
         'siap_diambil' => 'D',
         'selesai' => 'E',
+        'dibatalkan' => 'X',
         default => 'A',
     };
 
     $stepLevel = match ($state) {
-        'A' => 2,
-        'B' => 3,
-        'C', 'D' => 4,
+        'A' => 1,
+        'B' => 2,
+        'C' => 3,
+        'D' => 4,
         'E' => 5,
+        'X' => 0,
     };
+
+    $rejectionNote = null;
+    if ($state === 'X' && $order->notes && str_contains($order->notes, 'DITOLAK ADMIN RTPU:')) {
+        $parts = explode('DITOLAK ADMIN RTPU:', $order->notes);
+        $rejectionNote = trim(strtok(end($parts), "\n"));
+    }
 
     $invNumber = $invoice?->invoice_number ?? ('INV/' . now()->format('Y') . '/BLU-' . str_pad((string) $order->id, 4, '0', STR_PAD_LEFT));
     $pickupCode = 'PICKUP-' . str_pad((string) $order->id, 4, '0', STR_PAD_LEFT);
@@ -138,22 +147,22 @@
             </div>
     @elseif ($state === 'D')
         {{-- STATE D (04c.9): Selesai Dirakit / Siap Diambil --}}
-        <section class="rounded-xl border border-[#00877A]/40 bg-white p-5 shadow-xs">
+        <section class="rounded-xl border border-teal-300 bg-white p-5 shadow-xs">
             <div class="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                    <span class="inline-flex items-center gap-1.5 rounded-full border border-sky-200 bg-sky-50 px-3 py-0.5 text-[11px] font-bold text-sky-700">
-                        <span class="h-1.5 w-1.5 rounded-full bg-sky-500"></span>
-                        Lolos QC Lab &bull; Dalam Pengiriman / Siap Diambil
+                    <span class="inline-flex items-center gap-1.5 rounded-full border border-teal-200 bg-teal-50 px-3 py-0.5 text-[11px] font-bold text-[#00877A]">
+                        <span class="h-1.5 w-1.5 rounded-full bg-[#00877A]"></span>
+                        Siap Diambil &bull; Lolos QC Lab
                     </span>
-                    <h2 class="mt-2 text-lg font-extrabold text-slate-900">Perangkat Selesai Dirakit &amp; Siap Serah Terima!</h2>
-                    <p class="mt-0.5 text-xs text-slate-500">{{ $product?->name ?? 'Perangkat riset' }} telah lulus uji kalibrasi dan siap diambil di loket serah terima atau dikirim via ekspedisi.</p>
+                    <h2 class="mt-2 text-lg font-extrabold text-slate-900">Perangkat Selesai Dirakit &amp; Siap Diambil!</h2>
+                    <p class="mt-0.5 text-xs text-slate-500">{{ $product?->name ?? 'Perangkat riset' }} telah ditandai <strong>Siap Diambil</strong> oleh Admin RTPU dan siap diserahterimakan di loket atau dikirim via ekspedisi.</p>
                 </div>
                 <div class="text-right">
                     <span class="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[10px] font-bold text-emerald-700">&bull; LUNAS (100%)</span>
                     <p class="mt-1.5 tabular-nums text-[11px] font-bold text-slate-700">#{{ $invNumber }} &bull; #{{ $order->order_code }}</p>
                 </div>
             </div>
-    @else
+    @elseif ($state === 'E')
         {{-- STATE E (04c.10): Pesanan Selesai --}}
         <section class="rounded-xl border border-emerald-300 bg-white p-5 shadow-xs">
             <div class="flex flex-wrap items-start justify-between gap-3">
@@ -171,42 +180,67 @@
                     <p class="mt-1.5 tabular-nums text-[11px] font-bold text-slate-700">#{{ $invNumber }} &bull; #{{ $order->order_code }}</p>
                 </div>
             </div>
+    @else
+        {{-- STATE X: Pesanan Dibatalkan / Ditolak Admin RTPU --}}
+        <section class="rounded-xl border-2 border-rose-300/90 bg-white p-5 shadow-xs">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+                <div>
+                    <span class="inline-flex items-center gap-1.5 rounded-full border border-rose-200 bg-rose-50 px-3 py-0.5 text-[11px] font-bold text-rose-700">
+                        <span class="h-1.5 w-1.5 rounded-full bg-rose-500"></span>
+                        Dibatalkan{{ $rejectionNote ? ' • Ditolak Admin RTPU' : '' }}
+                    </span>
+                    <h2 class="mt-2 text-lg font-extrabold text-rose-900">Pengajuan Pre-Order Dibatalkan</h2>
+                    <p class="mt-0.5 text-xs text-rose-800 leading-relaxed">
+                        {{ $rejectionNote ?: 'Pengajuan Pre-Order ini telah dibatalkan sehingga proses produksi dan tagihan tidak lagi berlaku.' }}
+                    </p>
+                </div>
+                <div class="text-right">
+                    <span class="rounded-md border border-rose-200 bg-rose-50 px-2.5 py-1 tabular-nums text-xs font-extrabold text-rose-800">#{{ $order->order_code }}</span>
+                    <p class="mt-1 tabular-nums text-[11px] text-slate-400">Diperbarui: {{ $order->updated_at->translatedFormat('d M Y, H:i') }} WIB</p>
+                </div>
+            </div>
     @endif
 
-            {{-- 4-Step Progress Bar --}}
-            <div class="mt-5 grid grid-cols-2 gap-3 border-t border-slate-100 pt-4 sm:grid-cols-4">
-                @php
-                    $steps = [
-                        1 => ['title' => 'Pengajuan Dikirim', 'sub' => $order->created_at->translatedFormat('d M Y, H:i')],
-                        2 => ['title' => $state === 'A' ? 'Verifikasi Admin RTPU' : 'Diverifikasi Admin RTPU', 'sub' => $state === 'A' ? 'Sedang Berlangsung' : 'Disetujui Lab'],
-                        3 => ['title' => $stepLevel >= 4 ? 'Pembayaran Lunas' : 'e-Invoice & Pembayaran', 'sub' => $state === 'A' ? 'Menunggu Verifikasi' : ($state === 'B' ? 'Menunggu Pelunasan' : 'Terverifikasi 100%')],
-                        4 => ['title' => $state === 'E' ? 'Diterima & Selesai' : 'Perakitan & Pengiriman', 'sub' => match ($state) {
-                            'C' => 'Tahap Perakitan Lab',
-                            'D' => 'Siap Diambil / Dikirim',
-                            'E' => $order->updated_at->translatedFormat('d M Y, H:i'),
-                            default => 'Tahap Akhir',
-                        }],
-                    ];
-                @endphp
-
-                @foreach ($steps as $idx => $s)
-                    @php
-                        $isDone = $stepLevel > $idx || ($state === 'E');
-                        $isCurrent = ! $isDone && $stepLevel === $idx;
-                    @endphp
-                    <div class="flex flex-col items-center text-center">
-                        <span class="flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold {{ $isDone ? 'bg-[#00877A] text-white' : ($isCurrent ? ($state === 'A' ? 'bg-amber-500 text-white' : 'bg-[#00877A] text-white ring-4 ring-[#00877A]/15') : 'border border-slate-200 bg-slate-100 text-slate-400') }}">
-                            @if ($isDone)
-                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5L20 7" /></svg>
-                            @else
-                                {{ $idx }}
-                            @endif
-                        </span>
-                        <p class="mt-2 text-xs font-bold {{ $isDone || $isCurrent ? 'text-slate-900' : 'text-slate-400' }}">{{ $s['title'] }}</p>
-                        <p class="mt-0.5 text-[10px] font-medium {{ $isCurrent && $state === 'A' ? 'text-amber-600' : ($isDone || $isCurrent ? 'text-[#00877A]' : 'text-slate-400') }}">{{ $s['sub'] }}</p>
+            {{-- 5-Step Progress Bar (Sinkron dengan Status Admin RTPU) --}}
+            @if ($state === 'X')
+                <div class="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-rose-100 pt-4 text-xs">
+                    <div class="flex items-center gap-2 text-rose-700 font-semibold">
+                        <span class="flex h-6 w-6 items-center justify-center rounded-full bg-rose-100 text-rose-600 font-bold">&times;</span>
+                        <span>Alur pelacakan dihentikan karena status pesanan <strong>Dibatalkan</strong>.</span>
                     </div>
-                @endforeach
-            </div>
+                    <span class="text-[11px] text-slate-500">Silakan cek catatan resmi Admin RTPU pada rincian di bawah.</span>
+                </div>
+            @else
+                <div class="mt-5 grid grid-cols-2 gap-3 border-t border-slate-100 pt-4 sm:grid-cols-5">
+                    @php
+                        $steps = [
+                            1 => ['title' => $state === 'A' ? 'Verifikasi Admin RTPU' : 'Diverifikasi RTPU', 'sub' => $state === 'A' ? 'Sedang Berlangsung' : $order->created_at->translatedFormat('d M Y, H:i')],
+                            2 => ['title' => $stepLevel >= 3 ? 'Pembayaran Lunas' : 'e-Invoice & Bayar', 'sub' => $state === 'A' ? 'Menunggu Verifikasi' : ($state === 'B' ? 'Menunggu Pelunasan' : 'Terverifikasi 100%')],
+                            3 => ['title' => 'Diproses / Perakitan', 'sub' => $stepLevel < 3 ? 'Menunggu Pelunasan' : ($state === 'C' ? 'Sedang Dirakit Lab' : 'Selesai Dirakit')],
+                            4 => ['title' => 'Siap Diambil', 'sub' => $stepLevel < 4 ? 'Tahap Penyiapan' : ($state === 'D' ? 'Siap Serah Terima' : 'Telah Diambil')],
+                            5 => ['title' => 'Selesai', 'sub' => $state === 'E' ? $order->updated_at->translatedFormat('d M Y, H:i') : 'Tahap Akhir'],
+                        ];
+                    @endphp
+
+                    @foreach ($steps as $idx => $s)
+                        @php
+                            $isDone = $stepLevel > $idx || ($state === 'E');
+                            $isCurrent = ! $isDone && $stepLevel === $idx;
+                        @endphp
+                        <div class="flex flex-col items-center text-center">
+                            <span class="flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold {{ $isDone ? 'bg-[#00877A] text-white' : ($isCurrent ? ($state === 'A' ? 'bg-amber-500 text-white ring-4 ring-amber-500/15' : 'bg-[#00877A] text-white ring-4 ring-[#00877A]/15') : 'border border-slate-200 bg-slate-100 text-slate-400') }}">
+                                @if ($isDone)
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5L20 7" /></svg>
+                                @else
+                                    {{ $idx }}
+                                @endif
+                            </span>
+                            <p class="mt-2 text-xs font-bold {{ $isDone || $isCurrent ? 'text-slate-900' : 'text-slate-400' }}">{{ $s['title'] }}</p>
+                            <p class="mt-0.5 text-[10px] font-medium {{ $isCurrent && $state === 'A' ? 'text-amber-600' : ($isDone || $isCurrent ? 'text-[#00877A]' : 'text-slate-400') }}">{{ $s['sub'] }}</p>
+                        </div>
+                    @endforeach
+                </div>
+            @endif
         </section>
 
     {{-- ===================================================================== --}}
@@ -462,12 +496,14 @@
                                 Ringkasan Estimasi Biaya
                             @elseif ($state === 'B')
                                 Rincian Tagihan Final (100%)
+                            @elseif ($state === 'X')
+                                Ringkasan Pengajuan
                             @else
                                 Ringkasan Pembayaran
                             @endif
                         </h3>
-                        <span class="rounded px-2 py-0.5 text-[10px] font-bold {{ $state === 'A' ? 'bg-slate-100 text-slate-600' : 'bg-[#00877A]/10 text-[#00877A]' }}">
-                            {{ $state === 'A' ? 'TAHAP PRE-ORDER' : ($state === 'B' ? 'HARGA FINAL' : 'LUNAS 100%') }}
+                        <span class="rounded px-2 py-0.5 text-[10px] font-bold {{ $state === 'X' ? 'bg-rose-50 text-rose-700' : ($state === 'A' ? 'bg-slate-100 text-slate-600' : 'bg-[#00877A]/10 text-[#00877A]') }}">
+                            {{ $state === 'X' ? 'DIBATALKAN' : ($state === 'A' ? 'TAHAP PRE-ORDER' : ($state === 'B' ? 'HARGA FINAL' : 'LUNAS 100%')) }}
                         </span>
                     </div>
 
@@ -478,8 +514,8 @@
                         </div>
                         <div class="flex items-center justify-between text-slate-600">
                             <span>Ongkos Kirim Logistik</span>
-                            @if ($state === 'A')
-                                <span class="rounded bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-700">Dihitung Admin</span>
+                            @if (in_array($state, ['A', 'X'], true))
+                                <span class="rounded bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-700">{{ $state === 'X' ? '-' : 'Dihitung Admin' }}</span>
                             @else
                                 <span class="tabular-nums font-bold text-slate-900">Rp {{ number_format($shipping, 0, ',', '.') }}</span>
                             @endif
@@ -493,13 +529,13 @@
                     <div class="mt-3.5 flex items-end justify-between border-t border-slate-100 pt-3.5">
                         <div>
                             <p class="text-xs font-bold text-slate-700">
-                                {{ $state === 'A' ? 'Total Estimasi Sementara' : ($state === 'B' ? 'Total Tagihan' : 'Total Dibayar') }}
+                                {{ $state === 'X' ? 'Nilai Pengajuan' : ($state === 'A' ? 'Total Estimasi Sementara' : ($state === 'B' ? 'Total Tagihan' : 'Total Dibayar')) }}
                             </p>
                             <p class="text-[10px] text-slate-400">
-                                {{ $state === 'A' ? '(Belum termasuk ongkir)' : '(Termasuk PPN & Ongkir)' }}
+                                {{ $state === 'X' ? '(Pesanan dibatalkan)' : ($state === 'A' ? '(Belum termasuk ongkir)' : '(Termasuk PPN & Ongkir)') }}
                             </p>
                         </div>
-                        <p class="tabular-nums text-2xl font-extrabold text-[#00877A]">
+                        <p class="tabular-nums text-2xl font-extrabold {{ $state === 'X' ? 'text-slate-400 line-through' : 'text-[#00877A]' }}">
                             Rp {{ number_format($grandTotal, 0, ',', '.') }}
                         </p>
                     </div>
@@ -561,6 +597,21 @@
                                     class="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white py-2 text-xs font-semibold text-slate-700 hover:border-[#00877A] hover:text-[#00877A] active:scale-95">
                                 Unduh e-Nota Lunas (PDF)
                             </button>
+                        @elseif ($state === 'X')
+                            <div class="rounded-lg border border-rose-200 bg-rose-50/70 p-3 text-[11px] text-rose-800">
+                                <p class="font-bold">&times; Pengajuan Dibatalkan / Ditolak</p>
+                                <p class="mt-0.5 leading-relaxed">Tagihan tidak lagi berlaku. Anda dapat meninjau catatan penolakan atau mengajukan Pre-Order ulang.</p>
+                            </div>
+                            @if ($product)
+                                <a href="{{ route('b2c.preorder.checkout', $product) }}"
+                                   class="inline-flex w-full items-center justify-center gap-1.5 rounded-lg bg-[#00877A] py-2.5 text-xs font-bold text-white shadow-sm hover:bg-[#006E63] active:scale-95">
+                                    Ajukan Pre-Order Ulang
+                                </a>
+                            @endif
+                            <a href="{{ route('b2c.pesanan') }}"
+                               class="inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white py-2 text-xs font-semibold text-slate-700 hover:border-[#00877A] hover:text-[#00877A] active:scale-95">
+                                Kembali ke Pesanan Saya
+                            </a>
                         @else
                             <div class="rounded-lg border border-emerald-200 bg-emerald-50/70 p-3 text-[11px] text-emerald-800">
                                 <p class="font-bold">&#10003; Pembayaran Lunas &amp; Pesanan Selesai</p>

@@ -89,6 +89,79 @@ class MahasiswaB2CController extends Controller
     }
 
     /**
+     * Pemetaan tunggal status pesanan B2C yang disinkronkan dengan AdminRTPUController.
+     *
+     * Nilai kolom `orders.status` yang ditulis AdminRTPUController::actionB2c():
+     * - menunggu_verifikasi (pengajuan awal)
+     * - menunggu_pembayaran (Approve & Terbitkan Invoice)
+     * - diproses            (Konfirmasi Lunas & Proses / pelunasan B2C)
+     * - siap_diambil        (Tandai Siap Diambil)
+     * - selesai             (Tandai Selesai / konfirmasi terima)
+     * - dibatalkan          (Tolak Pesanan / batalkan)
+     */
+    public static function statusMeta(string $status): array
+    {
+        return match ($status) {
+            'menunggu_verifikasi' => [
+                'label' => 'Menunggu Verifikasi',
+                'short' => 'Menunggu Verifikasi',
+                'badge_cls' => 'border-amber-200 bg-amber-50 text-amber-700',
+                'dot_cls' => 'bg-amber-500',
+                'step' => 1,
+                'description' => 'Pesanan sedang ditinjau oleh Admin RTPU sebelum invoice resmi diterbitkan.',
+            ],
+            'menunggu_pembayaran' => [
+                'label' => 'Menunggu Pembayaran',
+                'short' => 'Menunggu Pembayaran',
+                'badge_cls' => 'border-amber-200 bg-amber-50 text-amber-700',
+                'dot_cls' => 'bg-amber-500',
+                'step' => 2,
+                'description' => 'Invoice resmi 100% Lunas telah terbit. Silakan selesaikan pembayaran melalui VA Mandiri BLU atau QRIS.',
+            ],
+            'diproses' => [
+                'label' => 'Diproses RTPU',
+                'short' => 'Diproses RTPU',
+                'badge_cls' => 'border-sky-200 bg-sky-50 text-sky-700',
+                'dot_cls' => 'bg-sky-500',
+                'step' => 3,
+                'description' => 'Pembayaran telah terkonfirmasi. Pesanan sedang disiapkan atau dikerjakan oleh unit pengelola PNJ.',
+            ],
+            'siap_diambil' => [
+                'label' => 'Siap Diambil',
+                'short' => 'Siap Diambil',
+                'badge_cls' => 'border-teal-200 bg-teal-50 text-[#00877A]',
+                'dot_cls' => 'bg-[#00877A]',
+                'step' => 4,
+                'description' => 'Pesanan telah selesai diproses unit RTPU dan siap diambil/digunakan dengan menunjukkan kode pesanan atau QR Pass.',
+            ],
+            'selesai' => [
+                'label' => 'Selesai',
+                'short' => 'Selesai',
+                'badge_cls' => 'border-emerald-200 bg-emerald-50 text-emerald-700',
+                'dot_cls' => 'bg-emerald-500',
+                'step' => 5,
+                'description' => 'Pesanan telah diselesaikan dan diserahterimakan. E-Nota resmi tersedia untuk diunduh.',
+            ],
+            'dibatalkan' => [
+                'label' => 'Dibatalkan',
+                'short' => 'Dibatalkan',
+                'badge_cls' => 'border-rose-200 bg-rose-50 text-rose-700',
+                'dot_cls' => 'bg-rose-500',
+                'step' => 0,
+                'description' => 'Pesanan telah dibatalkan atau ditolak oleh Admin RTPU. Tagihan tidak lagi berlaku.',
+            ],
+            default => [
+                'label' => ucwords(str_replace('_', ' ', $status)),
+                'short' => ucwords(str_replace('_', ' ', $status)),
+                'badge_cls' => 'border-slate-200 bg-slate-100 text-slate-700',
+                'dot_cls' => 'bg-slate-400',
+                'step' => 1,
+                'description' => 'Status pesanan tercatat di sistem UPA-RTPU PNJ.',
+            ],
+        };
+    }
+
+    /**
      * Halaman 01: Dashboard B2C Mahasiswa / Dosen.
      */
     public function dashboard(): View
@@ -102,12 +175,22 @@ class MahasiswaB2CController extends Controller
 
         $processingCount = Order::where('user_id', $portalUser->id)
             ->where('segment', 'b2c')
-            ->whereIn('status', ['menunggu_verifikasi', 'diproses', 'siap_diambil'])
+            ->whereIn('status', ['menunggu_verifikasi', 'diproses'])
+            ->count();
+
+        $readyPickupCount = Order::where('user_id', $portalUser->id)
+            ->where('segment', 'b2c')
+            ->where('status', 'siap_diambil')
             ->count();
 
         $completedCount = Order::where('user_id', $portalUser->id)
             ->where('segment', 'b2c')
             ->where('status', 'selesai')
+            ->count();
+
+        $cancelledCount = Order::where('user_id', $portalUser->id)
+            ->where('segment', 'b2c')
+            ->where('status', 'dibatalkan')
             ->count();
 
         $featuredProducts = Product::with(['unit', 'category', 'subCategory'])
@@ -123,7 +206,9 @@ class MahasiswaB2CController extends Controller
             [
                 'waitingPaymentCount' => $waitingPaymentCount,
                 'processingCount' => $processingCount,
+                'readyPickupCount' => $readyPickupCount,
                 'completedCount' => $completedCount,
+                'cancelledCount' => $cancelledCount,
                 'featuredProducts' => $featuredProducts,
                 'units' => $units,
             ]
@@ -474,7 +559,8 @@ class MahasiswaB2CController extends Controller
         $counts = [
             'semua' => (clone $baseQuery)->count(),
             'menunggu_pembayaran' => (clone $baseQuery)->where('status', 'menunggu_pembayaran')->count(),
-            'diproses' => (clone $baseQuery)->whereIn('status', ['menunggu_verifikasi', 'diproses', 'siap_diambil'])->count(),
+            'diproses' => (clone $baseQuery)->whereIn('status', ['menunggu_verifikasi', 'diproses'])->count(),
+            'siap_diambil' => (clone $baseQuery)->where('status', 'siap_diambil')->count(),
             'selesai' => (clone $baseQuery)->where('status', 'selesai')->count(),
             'dibatalkan' => (clone $baseQuery)->where('status', 'dibatalkan')->count(),
         ];
@@ -485,8 +571,12 @@ class MahasiswaB2CController extends Controller
 
         if ($statusTab === 'menunggu_pembayaran') {
             $query->where('status', 'menunggu_pembayaran');
+        } elseif ($statusTab === 'menunggu_verifikasi') {
+            $query->where('status', 'menunggu_verifikasi');
         } elseif ($statusTab === 'diproses') {
-            $query->whereIn('status', ['menunggu_verifikasi', 'diproses', 'siap_diambil']);
+            $query->whereIn('status', ['menunggu_verifikasi', 'diproses']);
+        } elseif ($statusTab === 'siap_diambil') {
+            $query->where('status', 'siap_diambil');
         } elseif ($statusTab === 'selesai') {
             $query->where('status', 'selesai');
         } elseif ($statusTab === 'dibatalkan') {
@@ -1232,23 +1322,24 @@ class MahasiswaB2CController extends Controller
 
         $order->load(['items.product.unit', 'items.product.category', 'invoice', 'user']);
 
-        // Resolusi status aktif (mengikuti status DB secara default)
+        // Resolusi status aktif (mengikuti status DB secara default, termasuk dibatalkan)
         $effectiveStatus = $order->status;
         $preview = strtoupper((string) $request->query('state', ''));
-        if (in_array($preview, ['A', 'B', 'C', 'D', 'E'], true)) {
+        if (in_array($preview, ['A', 'B', 'C', 'D', 'E', 'X'], true)) {
             $effectiveStatus = match ($preview) {
                 'A' => 'menunggu_verifikasi',
                 'B' => 'menunggu_pembayaran',
                 'C' => 'diproses',
                 'D' => 'siap_diambil',
                 'E' => 'selesai',
+                'X' => 'dibatalkan',
             };
         }
 
         $firstItem = $order->items->first();
         $subtotal = (float) $order->items->sum('subtotal');
         $ppn = $order->invoice ? (float) $order->invoice->ppn_amount : round($subtotal * 0.11);
-        $shipping = $order->invoice ? (float) $order->invoice->shipping_cost : ($effectiveStatus === 'menunggu_verifikasi' ? 0.0 : 20000.0);
+        $shipping = $order->invoice ? (float) $order->invoice->shipping_cost : (in_array($effectiveStatus, ['menunggu_verifikasi', 'dibatalkan'], true) ? 0.0 : 20000.0);
         $grandTotal = $order->invoice ? (float) $order->invoice->grand_total : ($subtotal + $ppn + $shipping);
 
         $hasReviewed = str_contains((string) $order->notes, '[ULASAN:') || session('review_submitted');

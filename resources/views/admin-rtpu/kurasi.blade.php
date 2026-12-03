@@ -183,11 +183,11 @@
             <table class="w-full lg:table-fixed text-[12px] border-collapse">
                 <thead>
                     <tr class="border-b border-slate-100 bg-slate-50/70 text-[10.5px] font-bold uppercase tracking-wider text-slate-400">
-                        <th class="lg:w-[30%] px-4 py-3 text-left">PRODUK &amp; KODE</th>
-                        <th class="lg:w-[17%] px-3 py-3 text-left">UNIT PENGELOLA</th>
+                        <th class="lg:w-[27%] px-4 py-3 text-left">PRODUK &amp; KODE</th>
+                        <th class="lg:w-[16%] px-3 py-3 text-left">UNIT PENGELOLA</th>
                         <th class="lg:w-[16%] px-3 py-3 text-left">TIPE &amp; TARIF USULAN</th>
-                        <th class="lg:w-[15%] px-3 py-3 text-left">STATUS KURASI</th>
-                        <th class="lg:w-[22%] px-4 py-3 text-right">AKSI KEPUTUSAN</th>
+                        <th class="lg:w-[14%] px-3 py-3 text-left">STATUS KURASI</th>
+                        <th class="lg:w-[27%] px-4 py-3 text-right">AKSI KEPUTUSAN</th>
                     </tr>
                 </thead>
                 <tbody class="divide-y divide-slate-100">
@@ -281,8 +281,8 @@
                                     @if ($prod->status !== 'tayang')
                                         <button type="button" onclick='openKurasiApproveModal(@json($payload))'
                                                 class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-[#00877A] hover:bg-[#006E63] text-white text-[11px] font-bold shadow-xs transition-all active:scale-95">
-                                            <svg width="13" height="13" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><polyline points="20 6 9 17 4 12"/></svg>
-                                            <span>Setujui</span>
+                                            <svg width="13" height="13" class="w-3.5 h-3.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+                                            <span>Teruskan ke Pimpinan</span>
                                         </button>
 
                                         <button type="button" onclick='openKurasiRejectModal(@json($payload))'

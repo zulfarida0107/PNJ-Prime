@@ -89,11 +89,28 @@
     $invoice = $order->invoice;
     $firstItem = $order->items->first();
     $product = $firstItem?->product;
-    $isPaid = $invoice && $invoice->payment_status === 'paid';
+    $statusMeta = \App\Http\Controllers\MahasiswaB2CController::statusMeta($order->status);
+    $isCancelled = $order->status === 'dibatalkan';
+    $isReady = $order->status === 'siap_diambil';
+    $isCompleted = $order->status === 'selesai';
+    $isPaid = ! $isCancelled && $invoice && $invoice->payment_status === 'paid';
     $isLab = $order->order_type === 'lab_reservation';
     $passCode = $invoice?->qr_pass_code ?: ('PASS-LAB-' . now()->format('Y') . '-' . str_pad((string) $order->id, 4, '0', STR_PAD_LEFT));
     $vaRaw = $invoice?->va_number ?: '887702107411032';
     $vaFormatted = trim(chunk_split($vaRaw, 4, ' '));
+    $rejectionNote = null;
+    if ($isCancelled && $order->notes && str_contains($order->notes, 'DITOLAK ADMIN RTPU:')) {
+        $parts = explode('DITOLAK ADMIN RTPU:', $order->notes);
+        $rejectionNote = trim(strtok(end($parts), "\n"));
+    }
+    $currentStep = $statusMeta['step'];
+    $timelineSteps = [
+        1 => ['title' => 'Pesanan & Verifikasi', 'sub' => $currentStep === 1 ? 'Ditinjau Admin RTPU' : $order->created_at->translatedFormat('d M Y, H:i')],
+        2 => ['title' => 'Pembayaran 100%', 'sub' => $currentStep < 2 ? 'Menunggu Invoice' : ($currentStep === 2 ? 'Menunggu Pelunasan' : 'Lunas Terverifikasi')],
+        3 => ['title' => 'Diproses Unit RTPU', 'sub' => $currentStep < 3 ? 'Menunggu Pelunasan' : ($currentStep === 3 ? 'Sedang Disiapkan' : 'Selesai Diproses')],
+        4 => ['title' => $isLab ? 'Siap Digunakan' : 'Siap Diambil', 'sub' => $currentStep < 4 ? 'Tahap Penyiapan' : ($currentStep === 4 ? 'Siap di Loket / Lab' : 'Telah Diambil')],
+        5 => ['title' => 'Selesai', 'sub' => $isCompleted ? $order->updated_at->translatedFormat('d M Y, H:i') : 'Serah Terima Akhir'],
+    ];
 
     $qrPassPayload = [
         'passCode' => $passCode,
@@ -109,7 +126,7 @@
         'location' => $order->shipping_address ?: 'Gedung UPA-RTPU Kampus PNJ Depok',
         'totalFormatted' => 'Rp ' . number_format((float) ($invoice?->grand_total ?? $order->items->sum('subtotal')), 0, ',', '.'),
         'paidAt' => $invoice?->paid_at ? $invoice->paid_at->translatedFormat('d M Y, H:i') . ' WIB' : now()->translatedFormat('d M Y, H:i') . ' WIB',
-        'statusLabel' => 'LUNAS / TERKONFIRMASI',
+        'statusLabel' => strtoupper($statusMeta['label']) . ' • LUNAS',
     ];
 @endphp
 
@@ -172,7 +189,7 @@
     </div>
 
     {{-- Top Invoice Banner --}}
-    <div class="b2c-enota-banner print-avoid-break flex flex-wrap items-center justify-between gap-4 rounded-lg border-l-4 border-[#00877A] border-y border-r border-y-slate-200/80 border-r-slate-200/80 bg-white px-5 py-4 shadow-xs">
+    <div class="b2c-enota-banner print-avoid-break flex flex-wrap items-center justify-between gap-4 rounded-lg border-l-4 {{ $isCancelled ? 'border-rose-500' : 'border-[#00877A]' }} border-y border-r border-y-slate-200/80 border-r-slate-200/80 bg-white px-5 py-4 shadow-xs">
         <div class="flex flex-wrap items-center gap-6">
             <div>
                 <p class="text-[10px] font-bold tracking-wider text-slate-400 uppercase">Nomor Invoice</p>
@@ -188,26 +205,88 @@
             </div>
         </div>
 
-        <div class="flex items-center gap-3">
+        <div class="flex flex-wrap items-center gap-2.5">
+            <span class="inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-bold {{ $statusMeta['badge_cls'] }}">
+                <span class="h-2 w-2 rounded-full {{ $statusMeta['dot_cls'] }}"></span>
+                <span>{{ $statusMeta['label'] }}</span>
+            </span>
+
             @if ($isPaid)
-                <span class="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3.5 py-1.5 text-xs font-bold text-emerald-700">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                <span class="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1.5 text-xs font-bold text-emerald-700">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
                         <circle cx="12" cy="12" r="10" />
                         <path d="m9 12 2 2 4-4" />
                     </svg>
-                    Lunas / Terverifikasi
+                    Lunas 100%
                 </span>
                 @if ($invoice?->paid_at)
                     <p class="text-[11px] text-slate-500">Diverifikasi pada<br><strong class="text-slate-700">{{ $invoice->paid_at->translatedFormat('d M Y, H:i') }} WIB</strong></p>
                 @endif
-            @else
-                <span class="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50 px-3.5 py-1.5 text-xs font-bold text-amber-700">
-                    <span class="h-2 w-2 rounded-full bg-amber-500"></span>
-                    {{ $order->status === 'dibatalkan' ? 'Dibatalkan' : 'Menunggu Pembayaran' }}
-                </span>
             @endif
         </div>
     </div>
+
+    {{-- Timeline Lacak Status Pesanan (Sinkron Real-Time dengan Admin RTPU) --}}
+    @if ($isCancelled)
+        <section class="no-print rounded-xl border-2 border-rose-200 bg-rose-50/60 p-4 shadow-xs">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+                <div class="flex items-start gap-3">
+                    <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-rose-100 text-rose-600">
+                        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="12" cy="12" r="10" />
+                            <line x1="15" y1="9" x2="9" y2="15" />
+                            <line x1="9" y1="9" x2="15" y2="15" />
+                        </svg>
+                    </span>
+                    <div>
+                        <h2 class="text-sm font-extrabold text-rose-900">
+                            Pesanan {{ $rejectionNote ? 'Ditolak oleh Admin RTPU' : 'Dibatalkan' }}
+                        </h2>
+                        <p class="mt-0.5 text-xs text-rose-800 leading-relaxed">
+                            {{ $rejectionNote ?: 'Pesanan ini telah dibatalkan dan tagihan yang terkait sudah tidak berlaku.' }}
+                        </p>
+                    </div>
+                </div>
+                <span class="rounded-full border border-rose-200 bg-white px-2.5 py-0.5 tabular-nums text-[10.5px] font-bold text-rose-700">
+                    Diperbarui: {{ $order->updated_at->translatedFormat('d M Y, H:i') }} WIB
+                </span>
+            </div>
+        </section>
+    @else
+        <section class="no-print rounded-xl border {{ $isReady ? 'border-teal-300' : ($isCompleted ? 'border-emerald-300' : 'border-slate-200/80') }} bg-white p-4 shadow-xs">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-100">
+                <div>
+                    <h2 class="text-xs font-extrabold uppercase tracking-wider text-slate-500">Timeline Lacak Status Pesanan</h2>
+                    <p class="mt-0.5 text-xs font-semibold {{ $isReady ? 'text-[#00877A]' : ($isCompleted ? 'text-emerald-700' : 'text-slate-700') }}">
+                        {{ $statusMeta['description'] }}
+                    </p>
+                </div>
+                <span class="tabular-nums text-[11px] font-medium text-slate-400">
+                    Update terakhir: {{ $order->updated_at->translatedFormat('d M Y, H:i') }} WIB
+                </span>
+            </div>
+
+            <div class="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-5">
+                @foreach ($timelineSteps as $idx => $st)
+                    @php
+                        $isDone = $isCompleted || $currentStep > $idx;
+                        $isCurrent = ! $isDone && $currentStep === $idx;
+                    @endphp
+                    <div class="flex flex-col items-center text-center">
+                        <span class="flex h-7 w-7 items-center justify-center rounded-full text-[11px] font-bold {{ $isDone ? 'bg-[#00877A] text-white' : ($isCurrent ? ($currentStep <= 2 ? 'bg-amber-500 text-white ring-4 ring-amber-500/15' : 'bg-[#00877A] text-white ring-4 ring-[#00877A]/15') : 'border border-slate-200 bg-slate-100 text-slate-400') }}">
+                            @if ($isDone)
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12 5 5L20 7" /></svg>
+                            @else
+                                {{ $idx }}
+                            @endif
+                        </span>
+                        <p class="mt-1.5 text-[11px] font-bold {{ $isDone || $isCurrent ? 'text-slate-900' : 'text-slate-400' }}">{{ $st['title'] }}</p>
+                        <p class="mt-0.5 text-[10px] font-medium {{ $isCurrent ? ($currentStep <= 2 ? 'text-amber-600' : 'text-[#00877A]') : ($isDone ? 'text-[#00877A]' : 'text-slate-400') }}">{{ $st['sub'] }}</p>
+                    </div>
+                @endforeach
+            </div>
+        </section>
+    @endif
 
     {{-- Grid Konten 2 Kolom --}}
     <div class="b2c-enota-grid grid grid-cols-1 gap-5 lg:grid-cols-12">
@@ -451,10 +530,27 @@
 
                 <div class="mt-3.5 space-y-2 text-xs">
                     <div class="flex items-center justify-between">
-                        <span class="text-slate-500">Status Transaksi</span>
-                        <span class="rounded-full px-2 py-0.5 text-[10px] font-bold {{ $isPaid ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700' }}">
-                            {{ $isPaid ? 'Lunas 100% (Settlement)' : 'Menunggu Pembayaran' }}
+                        <span class="text-slate-500">Status Pesanan</span>
+                        <span class="inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-bold {{ $statusMeta['badge_cls'] }}">
+                            <span class="h-1.5 w-1.5 rounded-full {{ $statusMeta['dot_cls'] }}"></span>
+                            <span>{{ $statusMeta['label'] }}</span>
                         </span>
+                    </div>
+                    <div class="flex items-center justify-between">
+                        <span class="text-slate-500">Status Transaksi</span>
+                        @if ($isCancelled || $invoice?->payment_status === 'expired')
+                            <span class="rounded-full bg-rose-50 px-2 py-0.5 text-[10px] font-bold text-rose-700">
+                                Dibatalkan / Kedaluwarsa
+                            </span>
+                        @elseif ($isPaid)
+                            <span class="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
+                                Lunas 100% (Settlement)
+                            </span>
+                        @else
+                            <span class="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-700">
+                                Menunggu Pembayaran
+                            </span>
+                        @endif
                     </div>
                     <div class="flex items-center justify-between">
                         <span class="text-slate-500">ID Transaksi BLU</span>
@@ -498,7 +594,27 @@
                 </div>
 
                 <div class="no-print mt-4 space-y-2">
-                    @if ($isPaid)
+                    @if ($isCancelled)
+                        <div class="rounded-lg border border-rose-200 bg-rose-50/70 p-3 text-[11px] text-rose-800">
+                            <p class="font-bold">Pesanan Dibatalkan / Ditolak</p>
+                            <p class="mt-0.5 leading-relaxed">Transaksi ini sudah tidak aktif. Anda dapat mengajukan pesanan baru melalui katalog.</p>
+                        </div>
+                        <a href="{{ route('b2c.katalog') }}"
+                           class="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 transition-all hover:border-[#00877A] hover:text-[#00877A] active:scale-95">
+                            <span>Kembali ke Katalog Utama</span>
+                        </a>
+                    @elseif ($isPaid)
+                        @if ($isReady && ! $isLab)
+                            <div class="rounded-lg border border-teal-200 bg-teal-50/70 p-3 text-[11px] text-[#006E63]">
+                                <p class="font-bold">&#10003; Pesanan Siap Diambil</p>
+                                <p class="mt-0.5 leading-relaxed">Tunjukkan kode <strong>{{ $order->order_code }}</strong> beserta KTM/kartu pegawai di loket UPA-RTPU PNJ.</p>
+                            </div>
+                        @elseif ($isCompleted)
+                            <div class="rounded-lg border border-emerald-200 bg-emerald-50/70 p-3 text-[11px] text-emerald-800">
+                                <p class="font-bold">&#10003; Pesanan Selesai &amp; Diserahterimakan</p>
+                                <p class="mt-0.5">Terima kasih telah menggunakan layanan resmi UPA-RTPU PNJ.</p>
+                            </div>
+                        @endif
                         @if ($isLab)
                             <button type="button" id="open-qrpass-modal-btn" data-open-qrpass
                                     class="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#00877A] px-4 py-2.5 text-xs font-bold text-white shadow-sm transition-all hover:bg-[#006E63] hover:shadow-md active:scale-95">
@@ -528,7 +644,12 @@
                             </svg>
                             <span>Unduh E-Nota Resmi (PDF)</span>
                         </button>
-                    @elseif ($order->status !== 'dibatalkan')
+                    @elseif ($order->status === 'menunggu_verifikasi')
+                        <div class="rounded-lg border border-amber-200 bg-amber-50/70 p-3 text-[11px] text-amber-800">
+                            <p class="font-bold">Menunggu Verifikasi Admin RTPU</p>
+                            <p class="mt-0.5 leading-relaxed">Pembayaran akan dibuka setelah Admin RTPU menyetujui pesanan dan menerbitkan invoice resmi.</p>
+                        </div>
+                    @else
                         <a href="{{ route('b2c.pembayaran') }}"
                            class="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-[#00877A] px-4 py-2.5 text-xs font-bold text-white shadow-sm transition-all hover:bg-[#006E63] active:scale-95">
                             <span>Bayar Sekarang (VA / QRIS)</span>

@@ -11,10 +11,16 @@
             ? \App\Models\Order::where('user_id', $resolvedUser->id)->where('segment', 'b2c')->where('status', 'menunggu_pembayaran')->count()
             : 0;
         $processingCount = $resolvedUser
-            ? \App\Models\Order::where('user_id', $resolvedUser->id)->where('segment', 'b2c')->whereIn('status', ['menunggu_verifikasi', 'diproses', 'siap_diambil'])->count()
+            ? \App\Models\Order::where('user_id', $resolvedUser->id)->where('segment', 'b2c')->whereIn('status', ['menunggu_verifikasi', 'diproses'])->count()
+            : 0;
+        $readyPickupCount = $resolvedUser
+            ? \App\Models\Order::where('user_id', $resolvedUser->id)->where('segment', 'b2c')->where('status', 'siap_diambil')->count()
             : 0;
         $completedCount = $resolvedUser
             ? \App\Models\Order::where('user_id', $resolvedUser->id)->where('segment', 'b2c')->where('status', 'selesai')->count()
+            : 0;
+        $cancelledCount = $resolvedUser
+            ? \App\Models\Order::where('user_id', $resolvedUser->id)->where('segment', 'b2c')->where('status', 'dibatalkan')->count()
             : 0;
         $featuredProducts = \App\Models\Product::with(['unit', 'category', 'subCategory'])
             ->where('status', 'tayang')
@@ -23,19 +29,21 @@
             ->get();
         $units = \App\Models\Unit::orderBy('name')->get();
     }
+    $readyPickupCount = $readyPickupCount ?? 0;
+    $cancelledCount = $cancelledCount ?? 0;
 @endphp
 
 <div class="space-y-4">
-    {{-- Statistik (3 Stat Card Compact) --}}
-    <div class="grid grid-cols-1 gap-3.5 md:grid-cols-3">
+    {{-- Statistik (4 Stat Card Compact — Sinkron dengan Status Admin RTPU) --}}
+    <div class="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
         <a href="{{ route('b2c.pesanan', ['status' => 'menunggu_pembayaran']) }}"
-           class="group flex items-center justify-between rounded-lg border border-slate-200/80 bg-white p-4 shadow-xs transition-all duration-300 hover:-translate-y-1 hover:border-[#00877A]/50 hover:shadow-lg">
+           class="group flex items-center justify-between rounded-lg border border-slate-200/80 bg-white p-4 shadow-xs transition-all duration-300 hover:-translate-y-1 hover:border-amber-400/70 hover:shadow-lg">
             <div>
                 <p class="text-xs font-medium text-slate-500">Menunggu Pembayaran</p>
                 <p class="mt-0.5 tabular-nums text-2xl font-extrabold text-slate-900">{{ $waitingPaymentCount }}</p>
-                <p class="mt-0.5 text-[11px] text-slate-500">Segera konfirmasi invoice lunas 100%</p>
+                <p class="mt-0.5 text-[11px] text-amber-600">Segera konfirmasi invoice lunas 100%</p>
             </div>
-            <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-[#00877A]/10 text-[#00877A] transition-transform duration-300 group-hover:scale-110">
+            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-600 transition-transform duration-300 group-hover:scale-110">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M14 2H6a2 2 0 0 0-2 2v16l3-2 2 2 2-2 2 2 3-2V8z" />
                     <path d="M14 2v6h6" />
@@ -45,13 +53,13 @@
         </a>
 
         <a href="{{ route('b2c.pesanan', ['status' => 'diproses']) }}"
-           class="group flex items-center justify-between rounded-lg border border-slate-200/80 bg-white p-4 shadow-xs transition-all duration-300 hover:-translate-y-1 hover:border-[#00877A]/50 hover:shadow-lg">
+           class="group flex items-center justify-between rounded-lg border border-slate-200/80 bg-white p-4 shadow-xs transition-all duration-300 hover:-translate-y-1 hover:border-sky-400/70 hover:shadow-lg">
             <div>
                 <p class="text-xs font-medium text-slate-500">Diproses RTPU</p>
                 <p class="mt-0.5 tabular-nums text-2xl font-extrabold text-slate-900">{{ $processingCount }}</p>
-                <p class="mt-0.5 text-[11px] text-slate-500">Dalam preparasi &amp; jadwal lab riset</p>
+                <p class="mt-0.5 text-[11px] text-sky-600">Verifikasi &amp; preparasi unit riset</p>
             </div>
-            <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-[#00877A]/10 text-[#00877A] transition-transform duration-300 group-hover:scale-110">
+            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-600 transition-transform duration-300 group-hover:scale-110">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M9 3h6" />
                     <path d="M10 3v6L4.5 19a1.5 1.5 0 0 0 1.3 2.2h12.4a1.5 1.5 0 0 0 1.3-2.2L14 9V3" />
@@ -60,14 +68,35 @@
             </span>
         </a>
 
+        <a href="{{ route('b2c.pesanan', ['status' => 'siap_diambil']) }}"
+           class="group flex items-center justify-between rounded-lg border border-slate-200/80 bg-white p-4 shadow-xs transition-all duration-300 hover:-translate-y-1 hover:border-[#00877A]/60 hover:shadow-lg">
+            <div>
+                <p class="text-xs font-medium text-slate-500">Siap Diambil</p>
+                <p class="mt-0.5 tabular-nums text-2xl font-extrabold text-[#00877A]">{{ $readyPickupCount }}</p>
+                <p class="mt-0.5 text-[11px] text-[#00877A]">Siap diambil / digunakan di lab</p>
+            </div>
+            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[#00877A]/10 text-[#00877A] transition-transform duration-300 group-hover:scale-110">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" />
+                    <path d="m3.3 7 8.7 5 8.7-5M12 22V12" />
+                </svg>
+            </span>
+        </a>
+
         <a href="{{ route('b2c.pesanan', ['status' => 'selesai']) }}"
-           class="group flex items-center justify-between rounded-lg border border-slate-200/80 bg-white p-4 shadow-xs transition-all duration-300 hover:-translate-y-1 hover:border-[#00877A]/50 hover:shadow-lg">
+           class="group flex items-center justify-between rounded-lg border border-slate-200/80 bg-white p-4 shadow-xs transition-all duration-300 hover:-translate-y-1 hover:border-emerald-400/70 hover:shadow-lg">
             <div>
                 <p class="text-xs font-medium text-slate-500">Selesai</p>
                 <p class="mt-0.5 tabular-nums text-2xl font-extrabold text-slate-900">{{ $completedCount }}</p>
-                <p class="mt-0.5 text-[11px] text-slate-500">Instrumen &amp; sesi lab telah diterima</p>
+                <p class="mt-0.5 text-[11px] text-emerald-600">
+                    @if ($cancelledCount > 0)
+                        Selesai &bull; {{ $cancelledCount }} dibatalkan
+                    @else
+                        Instrumen &amp; sesi lab telah diterima
+                    @endif
+                </p>
             </div>
-            <span class="flex h-10 w-10 items-center justify-center rounded-xl bg-[#00877A]/10 text-[#00877A] transition-transform duration-300 group-hover:scale-110">
+            <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 transition-transform duration-300 group-hover:scale-110">
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <circle cx="12" cy="12" r="10" />
                     <path d="m8 12 3 3 5-6" />

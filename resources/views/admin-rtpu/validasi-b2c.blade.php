@@ -202,25 +202,93 @@
                                 </span>
                             </td>
                             <td class="px-6 py-4 align-middle text-right whitespace-nowrap">
-                                <div class="inline-flex flex-col items-center gap-1.5">
-                                    @if (in_array($ord->status, ['menunggu_verifikasi', 'menunggu_pembayaran'], true))
+                                <div class="inline-flex flex-col items-end gap-1.5">
+                                    @if (in_array($ord->status, ['menunggu_verifikasi', 'pending', 'menunggu_pembayaran'], true))
                                         <button type="button" onclick='triggerIssueOrApprove(@json($payload))'
                                                 class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#00877A] hover:bg-[#006E63] text-white text-[12px] font-bold shadow-sm transition-all active:scale-[0.98]">
                                             <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
                                             <span>{{ $ord->status === 'menunggu_pembayaran' ? 'Konfirmasi Lunas & Proses' : 'Approve & Terbitkan Invoice' }}</span>
                                         </button>
-                                    @elseif ($ord->invoice)
-                                        <a href="{{ route('admin.rtpu.print.invoice', $ord) }}" target="_blank" rel="noopener noreferrer"
-                                           class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#00877A] hover:bg-[#006E63] text-white text-[12px] font-bold shadow-sm transition-all active:scale-[0.98]">
-                                            <span>Cetak Invoice (.PDF)</span>
-                                        </a>
-                                    @endif
 
-                                    <button type="button" onclick='openDetailBerkasModal(@json($payload))'
-                                            class="inline-flex items-center gap-1 text-[11.5px] font-semibold text-slate-500 hover:text-[#00877A] transition-colors">
-                                        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-                                        <span>Detail Berkas</span>
-                                    </button>
+                                        <div class="inline-flex items-center gap-3">
+                                            @if ($ord->invoice)
+                                                <a href="{{ route('admin.rtpu.print.invoice', $ord) }}" target="_blank" rel="noopener noreferrer"
+                                                   class="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#00877A] hover:text-[#006E63] transition-colors">
+                                                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                                                    <span>Invoice (.PDF)</span>
+                                                </a>
+                                            @endif
+                                            <button type="button" onclick='openDetailBerkasModal(@json($payload))'
+                                                    class="inline-flex items-center gap-1 text-[11.5px] font-semibold text-slate-500 hover:text-[#00877A] transition-colors">
+                                                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                                                <span>Detail Berkas</span>
+                                            </button>
+                                        </div>
+                                    @elseif ($ord->status === 'diproses')
+                                        <form method="POST" action="{{ route('admin.rtpu.validasi-b2c.action', $ord) }}" class="inline">
+                                            @csrf
+                                            <input type="hidden" name="action" value="mark_ready">
+                                            <button type="submit"
+                                                    class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[12px] font-bold shadow-sm transition-all active:scale-[0.98]">
+                                                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/></svg>
+                                                <span>Tandai Siap Diambil</span>
+                                            </button>
+                                        </form>
+
+                                        <div class="inline-flex items-center gap-3">
+                                            @if ($ord->invoice)
+                                                <a href="{{ route('admin.rtpu.print.invoice', $ord) }}" target="_blank" rel="noopener noreferrer"
+                                                   class="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#00877A] hover:text-[#006E63] transition-colors">
+                                                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                                                    <span>Invoice (.PDF)</span>
+                                                </a>
+                                            @endif
+                                            <button type="button" onclick='openDetailBerkasModal(@json($payload))'
+                                                    class="inline-flex items-center gap-1 text-[11.5px] font-semibold text-slate-500 hover:text-[#00877A] transition-colors">
+                                                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                                                <span>Detail Berkas</span>
+                                            </button>
+                                        </div>
+                                    @elseif ($ord->status === 'siap_diambil')
+                                        <form method="POST" action="{{ route('admin.rtpu.validasi-b2c.action', $ord) }}" class="inline">
+                                            @csrf
+                                            <input type="hidden" name="action" value="mark_done">
+                                            <button type="submit"
+                                                    class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#00877A] hover:bg-[#006E63] text-white text-[12px] font-bold shadow-sm transition-all active:scale-[0.98]">
+                                                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+                                                <span>Tandai Selesai</span>
+                                            </button>
+                                        </form>
+
+                                        <div class="inline-flex items-center gap-3">
+                                            @if ($ord->invoice)
+                                                <a href="{{ route('admin.rtpu.print.invoice', $ord) }}" target="_blank" rel="noopener noreferrer"
+                                                   class="inline-flex items-center gap-1 text-[11.5px] font-semibold text-[#00877A] hover:text-[#006E63] transition-colors">
+                                                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+                                                    <span>Invoice (.PDF)</span>
+                                                </a>
+                                            @endif
+                                            <button type="button" onclick='openDetailBerkasModal(@json($payload))'
+                                                    class="inline-flex items-center gap-1 text-[11.5px] font-semibold text-slate-500 hover:text-[#00877A] transition-colors">
+                                                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                                                <span>Detail Berkas</span>
+                                            </button>
+                                        </div>
+                                    @else
+                                        @if ($ord->invoice)
+                                            <a href="{{ route('admin.rtpu.print.invoice', $ord) }}" target="_blank" rel="noopener noreferrer"
+                                               class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-[#00877A] hover:bg-[#006E63] text-white text-[12px] font-bold shadow-sm transition-all active:scale-[0.98]">
+                                                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>
+                                                <span>Cetak Invoice (.PDF)</span>
+                                            </a>
+                                        @endif
+
+                                        <button type="button" onclick='openDetailBerkasModal(@json($payload))'
+                                                class="inline-flex items-center gap-1 text-[11.5px] font-semibold text-slate-500 hover:text-[#00877A] transition-colors">
+                                            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                                            <span>Detail Berkas</span>
+                                        </button>
+                                    @endif
                                 </div>
                             </td>
                         </tr>
