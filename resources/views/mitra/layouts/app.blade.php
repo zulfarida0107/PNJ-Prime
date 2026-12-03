@@ -188,11 +188,23 @@
             ->count();
     }
 
+    $mitraCtrl = app(\App\Http\Controllers\MitraB2BController::class);
+    $unreadNotifCount = $mitraCtrl->getMitraUnreadNotifCount($resolvedMitra);
+    $inboxNegoCount = $mitraCtrl->getMitraInboxCount($resolvedMitra);
+
     $currentSearch = $searchQuery ?? request()->query('q', '');
     $searchPlaceholder = trim($__env->yieldContent('search_placeholder', 'Cari pesanan, produk, unit, atau invoice...'));
-    $searchTargetUrl = Route::currentRouteName() === 'b2b.katalog'
-        ? route('b2b.katalog')
-        : (Route::currentRouteName() === 'b2b.dashboard' ? route('b2b.dashboard') : route('b2b.katalog'));
+    $searchTargetUrl = match (Route::currentRouteName()) {
+        'b2b.katalog' => route('b2b.katalog'),
+        'b2b.dashboard' => route('b2b.dashboard'),
+        'b2b.pesanan.index' => route('b2b.pesanan.index'),
+        'b2b.reservasi.index' => route('b2b.reservasi.index'),
+        'b2b.notifikasi.index' => route('b2b.notifikasi.index'),
+        'b2b.inbox.index' => route('b2b.inbox.index'),
+        'b2b.bantuan.index' => route('b2b.bantuan.index'),
+        'b2b.profil' => route('b2b.profil'),
+        default => route('b2b.katalog'),
+    };
 @endphp
 
 <div class="flex min-h-screen">
@@ -200,13 +212,13 @@
     {{-- SIDEBAR COLLAPSIBLE MITRA B2B                                         --}}
     {{-- ===================================================================== --}}
     <aside id="b2b-sidebar"
-           class="sticky top-0 z-30 flex h-screen shrink-0 flex-col border-r border-slate-200/80 bg-white select-none">
+           class="print:hidden sticky top-0 z-30 flex h-screen shrink-0 flex-col border-r border-slate-200/80 bg-white select-none">
 
         {{-- Brand Header --}}
         <div class="sidebar-brand-wrap flex items-center justify-between gap-2.5 border-b border-slate-100 px-4 py-3.5">
             <a href="{{ route('b2b.dashboard') }}" class="flex min-w-0 items-center gap-2.5">
                 <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#00998a] text-white shadow-xs">
-                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <svg width="20" height="20" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M3 21h18"/>
                         <path d="M5 21V7l7-4 7 4v14"/>
                         <path d="M9 21v-6h6v6"/>
@@ -223,7 +235,7 @@
                     aria-label="Perkecil atau Perluas Sidebar"
                     title="Perkecil / Perluas Sidebar"
                     class="sidebar-expanded-only flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-slate-200/80 bg-slate-50 text-slate-500 transition hover:bg-slate-100 hover:text-[#00897b] active:scale-95">
-                <svg class="sidebar-collapse-icon h-3.5 w-3.5 transition-transform duration-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <svg width="14" height="14" class="sidebar-collapse-icon h-3.5 w-3.5 transition-transform duration-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="m15 18-6-6 6-6"/>
                 </svg>
             </button>
@@ -236,7 +248,7 @@
                     data-tooltip="Perluas Sidebar"
                     aria-label="Perluas Sidebar"
                     class="sidebar-tooltip-trigger flex h-8 w-8 items-center justify-center rounded-md border border-slate-200/80 bg-slate-50 text-slate-500 transition hover:bg-slate-100 hover:text-[#00897b] active:scale-95">
-                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <svg width="16" height="16" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="m9 18 6-6-6-6"/>
                 </svg>
             </button>
@@ -280,8 +292,8 @@
         <div class="px-3 pt-3 pb-2">
             <a href="{{ route('b2b.katalog') }}"
                data-tooltip="Buat Pesanan B2B"
-               class="sidebar-tooltip-trigger sidebar-cta-btn flex w-full items-center justify-center gap-2 rounded-lg bg-[#00998a] px-3 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-[#007d71] active:scale-95">
-                <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
+               class="sidebar-tooltip-trigger sidebar-cta-btn flex w-full items-center justify-center gap-2 rounded-lg bg-[#00998a] px-3 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-[#007d71] active:scale-[0.98]">
+                <svg width="16" height="16" class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round">
                     <path d="M12 5v14M5 12h14"/>
                 </svg>
                 <span class="sidebar-label">Buat Pesanan</span>
@@ -293,7 +305,7 @@
             <a href="{{ route('b2b.dashboard') }}"
                data-tooltip="Dashboard"
                class="sidebar-tooltip-trigger sidebar-nav-link flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] transition-all duration-150 {{ $menuAktif === 'dashboard' ? $navAktifClass : $navBiasaClass }}">
-                <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <svg width="16" height="16" class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <rect x="3" y="3" width="7" height="7" rx="1.5"/>
                     <rect x="14" y="3" width="7" height="7" rx="1.5"/>
                     <rect x="3" y="14" width="7" height="7" rx="1.5"/>
@@ -305,17 +317,17 @@
             <a href="{{ route('b2b.katalog') }}"
                data-tooltip="Katalog Riset"
                class="sidebar-tooltip-trigger sidebar-nav-link flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] transition-all duration-150 {{ $menuAktif === 'katalog' ? $navAktifClass : $navBiasaClass }}">
-                <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <svg width="16" height="16" class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/>
                     <path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/>
                 </svg>
                 <span class="sidebar-label flex-1 truncate">Katalog Riset</span>
             </a>
 
-            <a href="{{ route('b2b.katalog', ['order_type' => 'lab_reservation']) }}"
+            <a href="{{ route('b2b.reservasi.index') }}"
                data-tooltip="Sewa Fasilitas Lab"
                class="sidebar-tooltip-trigger sidebar-nav-link flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] transition-all duration-150 {{ $menuAktif === 'lab' ? $navAktifClass : $navBiasaClass }}">
-                <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <svg width="16" height="16" class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M9 3h6"/>
                     <path d="M10 3v6L4.5 19a1.5 1.5 0 0 0 1.3 2.2h12.4a1.5 1.5 0 0 0 1.3-2.2L14 9V3"/>
                     <path d="M7.5 14h9"/>
@@ -323,10 +335,10 @@
                 <span class="sidebar-label flex-1 truncate">Sewa Fasilitas Lab</span>
             </a>
 
-            <a href="{{ route('b2b.dashboard') }}#daftar-pesanan"
+            <a href="{{ route('b2b.pesanan.index') }}"
                data-tooltip="Status Pesanan"
                class="sidebar-tooltip-trigger sidebar-nav-link flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] transition-all duration-150 {{ $menuAktif === 'pesanan' ? $navAktifClass : $navBiasaClass }}">
-                <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <svg width="16" height="16" class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/>
                     <rect x="9" y="3" width="6" height="4" rx="1"/>
                     <path d="m9 14 2 2 4-4"/>
@@ -339,14 +351,53 @@
                 @endif
             </a>
 
-            <a href="{{ route('b2b.profil') }}"
-               data-tooltip="Profil Perusahaan"
-               class="sidebar-tooltip-trigger sidebar-nav-link flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] transition-all duration-150 {{ $menuAktif === 'profil' ? $navAktifClass : $navBiasaClass }}">
-                <svg class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/>
-                    <circle cx="12" cy="7" r="4"/>
+            <a href="{{ route('b2b.inbox.index') }}"
+               data-tooltip="Inbox / Pesan"
+               class="sidebar-tooltip-trigger sidebar-nav-link flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] transition-all duration-150 {{ $menuAktif === 'inbox' ? $navAktifClass : $navBiasaClass }}">
+                <svg width="16" height="16" class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
                 </svg>
-                <span class="sidebar-label flex-1 truncate">Profil Perusahaan</span>
+                <span class="sidebar-label flex-1 truncate">Inbox / Pesan</span>
+                @if ($inboxNegoCount > 0)
+                    <span class="sidebar-label tabular-nums rounded-full bg-[#E6F4F2] px-1.5 py-0.5 text-[10px] font-bold text-[#007266]">
+                        {{ $inboxNegoCount }}
+                    </span>
+                @endif
+            </a>
+
+            <a href="{{ route('b2b.notifikasi.index') }}"
+               data-tooltip="Notifikasi"
+               class="sidebar-tooltip-trigger sidebar-nav-link flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] transition-all duration-150 {{ $menuAktif === 'notifikasi' ? $navAktifClass : $navBiasaClass }}">
+                <svg width="16" height="16" class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+                    <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+                </svg>
+                <span class="sidebar-label flex-1 truncate">Notifikasi</span>
+                <span id="b2b-sidebar-notif-badge"
+                      class="sidebar-label tabular-nums rounded-full bg-rose-100 px-1.5 py-0.5 text-[10px] font-bold text-rose-700 {{ $unreadNotifCount > 0 ? '' : 'hidden' }}">
+                    {{ $unreadNotifCount }}
+                </span>
+            </a>
+
+            <a href="{{ route('b2b.bantuan.index') }}"
+               data-tooltip="Pusat Bantuan"
+               class="sidebar-tooltip-trigger sidebar-nav-link flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] transition-all duration-150 {{ $menuAktif === 'bantuan' ? $navAktifClass : $navBiasaClass }}">
+                <svg width="16" height="16" class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="10"/>
+                    <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/>
+                    <path d="M12 17h.01"/>
+                </svg>
+                <span class="sidebar-label flex-1 truncate">Pusat Bantuan</span>
+            </a>
+
+            <a href="{{ route('b2b.profil') }}"
+               data-tooltip="Pengaturan Akun"
+               class="sidebar-tooltip-trigger sidebar-nav-link flex items-center gap-2.5 rounded-lg px-3 py-2 text-[13px] transition-all duration-150 {{ $menuAktif === 'profil' ? $navAktifClass : $navBiasaClass }}">
+                <svg width="16" height="16" class="h-4 w-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="3"/>
+                    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.09a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.09a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+                </svg>
+                <span class="sidebar-label flex-1 truncate">Pengaturan Akun</span>
             </a>
         </nav>
 
@@ -373,10 +424,10 @@
     {{-- ===================================================================== --}}
     <div class="flex min-h-screen min-w-0 flex-1 flex-col">
         {{-- Top Navbar Compact --}}
-        <header class="sticky top-0 z-20 flex h-14 items-center justify-between gap-4 border-b border-slate-200/80 bg-white/95 px-6 backdrop-blur-xs">
+        <header class="print:hidden sticky top-0 z-20 flex h-14 items-center justify-between gap-4 border-b border-slate-200/80 bg-white/95 px-6 backdrop-blur-xs">
             {{-- Global Search Bar (100% Functional) --}}
             <form action="{{ $searchTargetUrl }}" method="GET" id="b2b-search-form" class="relative flex-1 max-w-md">
-                <svg class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400"
+                <svg width="16" height="16" class="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-slate-400"
                      viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
                     <circle cx="11" cy="11" r="8"/>
                     <path d="m21 21-4.3-4.3"/>
@@ -407,36 +458,39 @@
             <div class="flex items-center gap-3">
                 {{-- Tax Readiness Pill (Desktop) --}}
                 <span class="hidden xl:inline-flex items-center gap-1.5 rounded-full border border-teal-200/80 bg-[#e6f7f5] px-2.5 py-1 text-[11px] font-semibold text-[#007266]">
-                    <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                    <svg width="14" height="14" class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
                         <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
                         <path d="m9 12 2 2 4-4"/>
                     </svg>
                     Faktur Pajak &amp; BAST Siap
                 </span>
 
-                {{-- Help Button --}}
-                <div class="relative">
-                    <button type="button"
-                            id="b2b-help-btn"
-                            class="flex h-8 w-8 items-center justify-center rounded-lg border border-transparent text-slate-500 transition hover:border-slate-200 hover:bg-slate-50 hover:text-[#00897b] active:scale-95"
-                            aria-label="Informasi Layanan B2B">
-                        <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <circle cx="12" cy="12" r="10"/>
-                            <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/>
-                            <path d="M12 17h.01"/>
-                        </svg>
-                    </button>
-                    <div id="b2b-help-popover" class="hidden absolute right-0 mt-2 w-72 rounded-lg border border-slate-200 bg-white p-3.5 shadow-lg z-40">
-                        <p class="text-xs font-bold text-slate-800">Desk Layanan Mitra B2B PNJ</p>
-                        <p class="mt-1 text-[11px] leading-relaxed text-slate-500">
-                            Seluruh transaksi menggunakan tarif komersial B2B dengan skema pembayaran <strong>100% Lunas</strong> (VA Mandiri BLU / QRIS), dilengkapi faktur PPN 11%, bukti potong PPh 23, e-Meterai, dan BAST resmi.
-                        </p>
-                        <div class="mt-2.5 flex items-center justify-between border-t border-slate-100 pt-2 text-[11px]">
-                            <span class="text-slate-400">kemitraan@pnj.ac.id</span>
-                            <a href="{{ route('b2b.profil') }}" class="font-semibold text-[#00897b] hover:underline">Profil Legal &rarr;</a>
-                        </div>
-                    </div>
-                </div>
+                {{-- Pusat Bantuan Link --}}
+                <a href="{{ route('b2b.bantuan.index') }}"
+                   title="Pusat Bantuan Mitra B2B"
+                   aria-label="Pusat Bantuan Mitra B2B"
+                   class="flex h-8 w-8 items-center justify-center rounded-lg border transition-colors {{ $menuAktif === 'bantuan' ? 'border-[#00877A]/30 bg-[#E6F4F2] text-[#00877A]' : 'border-transparent text-slate-500 hover:border-slate-200 hover:bg-slate-50 hover:text-[#00877A]' }}">
+                    <svg width="16" height="16" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="10"/>
+                        <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/>
+                        <path d="M12 17h.01"/>
+                    </svg>
+                </a>
+
+                {{-- Pusat Notifikasi Link --}}
+                <a href="{{ route('b2b.notifikasi.index') }}"
+                   title="Notifikasi &amp; Pemberitahuan"
+                   aria-label="Notifikasi dan Pemberitahuan"
+                   class="relative flex h-8 w-8 items-center justify-center rounded-lg border transition-colors {{ $menuAktif === 'notifikasi' ? 'border-[#00877A]/30 bg-[#E6F4F2] text-[#00877A]' : 'border-transparent text-slate-500 hover:border-slate-200 hover:bg-slate-50 hover:text-[#00877A]' }}">
+                    <svg width="16" height="16" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/>
+                        <path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+                    </svg>
+                    <span id="b2b-navbar-notif-badge"
+                          class="tabular-nums absolute -top-1 -right-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-rose-600 px-1 text-[9px] font-bold text-white ring-2 ring-white {{ $unreadNotifCount > 0 ? '' : 'hidden' }}">
+                        {{ $unreadNotifCount }}
+                    </span>
+                </a>
 
                 {{-- User Info --}}
                 <a href="{{ route('b2b.profil') }}" class="flex items-center gap-2.5 border-l border-slate-200 pl-3 group">
@@ -454,7 +508,7 @@
                         id="b2b-logout-trigger"
                         class="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-200/80 bg-white px-2.5 text-xs font-semibold text-slate-600 transition hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600 active:scale-95"
                         aria-label="Keluar">
-                    <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <svg width="14" height="14" class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
                         <path d="m16 17 5-5-5-5"/>
                         <path d="M21 12H9"/>
@@ -465,7 +519,7 @@
         </header>
 
         {{-- Live Search Indicator Banner (shown automatically when search active) --}}
-        <div id="b2b-search-status-bar" class="hidden border-b border-teal-200/70 bg-[#e6f7f5]/80 px-6 py-2">
+        <div id="b2b-search-status-bar" class="print:hidden hidden border-b border-teal-200/70 bg-[#e6f7f5]/80 px-6 py-2">
             <div class="mx-auto flex max-w-7xl items-center justify-between gap-3 text-xs">
                 <p class="font-medium text-[#007266]">
                     <span id="b2b-search-count-text" class="tabular-nums font-semibold"></span>
@@ -481,7 +535,7 @@
 
         {{-- Flash Message --}}
         @if (session('success') || session('error') || session('info'))
-            <div class="mx-auto w-full max-w-7xl px-6 pt-4">
+            <div class="print:hidden mx-auto w-full max-w-7xl px-6 pt-4">
                 @if (session('success'))
                     <div class="flex items-center justify-between gap-3 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs font-medium text-emerald-800">
                         <span>{{ session('success') }}</span>
@@ -509,7 +563,7 @@
         </main>
 
         {{-- Compact Footer --}}
-        <footer class="border-t border-slate-200/80 bg-white px-6 py-3">
+        <footer class="print:hidden border-t border-slate-200/80 bg-white px-6 py-3">
             <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
                 <p><span class="font-semibold text-slate-600">PNJ Prime</span> &bull; Portal Mitra Industri (B2B) Politeknik Negeri Jakarta</p>
                 <p class="tabular-nums">Tarif Komersial BLU &bull; Skema 100% Lunas &bull; PPN 11%, PPh 23, e-Meterai &amp; BAST</p>
@@ -522,14 +576,14 @@
 {{-- MODAL KONFIRMASI LOGOUT (WAJIB SEBELUM POST /logout)                      --}}
 {{-- ========================================================================= --}}
 <div id="b2b-logout-modal"
-     class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[2px]"
+     class="print:hidden fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/50 p-4 backdrop-blur-[2px]"
      role="dialog"
      aria-modal="true"
      aria-labelledby="b2b-logout-title">
     <div class="w-full max-w-sm rounded-lg border border-slate-200/80 bg-white p-5 shadow-xl">
         <div class="flex items-start gap-3">
             <span class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-rose-50 border border-rose-200/70 text-rose-600">
-                <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <svg width="20" height="20" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
                     <path d="m16 17 5-5-5-5"/>
                     <path d="M21 12H9"/>

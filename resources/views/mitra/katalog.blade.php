@@ -1,8 +1,8 @@
 @extends('mitra.layouts.app')
 
-@section('title', 'Katalog Riset & Layanan B2B')
-@section('nav', ($filters['order_type'] ?? '') === 'lab_reservation' ? 'lab' : 'katalog')
-@section('search_placeholder', 'Cari nama produk, kode, unit pengelola, atau layanan lab...')
+@section('title', 'Katalog Produk Riset B2B')
+@section('nav', 'katalog')
+@section('search_placeholder', 'Cari nama produk riset, kode, unit pengelola, atau kategori...')
 
 @php
     $orderTypeConfig = [
@@ -20,18 +20,9 @@
             'badge' => 'bg-sky-50 text-sky-700 border-sky-200',
             'dot' => 'bg-sky-500',
             'cta' => 'Ajukan Pre-Order',
-            'estimasi' => 'Estimasi 7 Hari Kerja',
+            'estimasi' => 'Estimasi 7–14 Hari Kerja',
             'satuan' => 'Unit',
             'stok_label' => 'Kuota Produksi',
-        ],
-        'lab_reservation' => [
-            'label' => 'Reservasi Lab',
-            'badge' => 'bg-teal-50 text-[#007266] border-teal-200',
-            'dot' => 'bg-[#00998a]',
-            'cta' => 'Reservasi Slot Lab',
-            'estimasi' => 'Per Sesi (4 Jam)',
-            'satuan' => 'Sesi',
-            'stok_label' => 'Slot Tersedia',
         ],
     ];
 
@@ -51,18 +42,27 @@
         <div>
             <nav class="mb-1 flex items-center gap-1.5 text-[11px] font-medium text-slate-400">
                 <a href="{{ route('b2b.dashboard') }}" class="hover:text-[#00897b] transition-colors">Beranda</a>
-                <svg class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <svg width="12" height="12" class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <path d="m9 18 6-6-6-6"/>
                 </svg>
                 <span class="font-semibold text-[#00897b]">Katalog Riset &amp; Inovasi B2B</span>
             </nav>
-            <h1 class="text-xl font-bold tracking-tight text-slate-900">Katalog Produk &amp; Layanan Riset B2B</h1>
+            <h1 class="text-xl font-bold tracking-tight text-slate-900">Katalog Produk Riset &amp; Inovasi B2B</h1>
             <p class="mt-0.5 text-xs text-slate-500">
-                Tarif komersial korporat resmi BLU Politeknik Negeri Jakarta dengan skema <strong class="text-slate-700">100% Lunas</strong> dan kelengkapan faktur pajak.
+                Produk fisik hasil riset terapan (Ready Stock &amp; Pre-Order) bertarif komersial resmi BLU Politeknik Negeri Jakarta dengan skema <strong class="text-slate-700">100% Lunas</strong>.
             </p>
         </div>
 
-        <div class="flex items-center gap-2">
+        <div class="flex flex-wrap items-center gap-2">
+            <a href="{{ route('b2b.reservasi.index') }}"
+               class="inline-flex items-center gap-1.5 rounded-lg border border-teal-200 bg-[#E6F4F2] px-3 py-1.5 text-xs font-semibold text-[#007266] transition hover:bg-teal-100/80">
+                <svg width="14" height="14" class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M9 3h6"/>
+                    <path d="M10 3v6L4.5 19a1.5 1.5 0 0 0 1.3 2.2h12.4a1.5 1.5 0 0 0 1.3-2.2L14 9V3"/>
+                    <path d="M7.5 14h9"/>
+                </svg>
+                Butuh Sewa Fasilitas Lab? &rarr;
+            </a>
             <span class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200/80 bg-white px-3 py-1.5 text-xs font-medium text-slate-600">
                 <span class="h-2 w-2 rounded-full bg-[#00998a]"></span>
                 Tarif Aktif: <strong class="text-slate-900">Komersial B2B</strong>
@@ -138,7 +138,6 @@
                         <option value="">Semua Tipe Order</option>
                         <option value="ready_stock" @selected(($filters['order_type'] ?? '') === 'ready_stock')>Ready Stock</option>
                         <option value="pre_order" @selected(($filters['order_type'] ?? '') === 'pre_order')>Pre-Order</option>
-                        <option value="lab_reservation" @selected(($filters['order_type'] ?? '') === 'lab_reservation')>Reservasi Lab</option>
                     </select>
                 </div>
             </div>
@@ -148,15 +147,15 @@
                     <span class="h-2 w-2 rounded-full bg-emerald-500"></span>
                     <span>
                         Menampilkan <strong id="b2b-page-result-count" class="tabular-nums text-slate-800">{{ $products->count() }}</strong>
-                        dari <span class="tabular-nums">{{ $totalPublishedCount }}</span> produk &amp; layanan tayang
+                        dari <span class="tabular-nums">{{ $totalPublishedCount }}</span> produk riset tayang
                     </span>
                 </div>
 
                 <div class="flex items-center gap-2">
                     @if ($hasActiveFilter)
                         <a href="{{ route('b2b.katalog') }}"
-                           class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 active:scale-95">
-                            <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                           class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 active:scale-[0.98]">
+                            <svg width="14" height="14" class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                 <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
                                 <path d="M3 3v5h5"/>
                             </svg>
@@ -195,15 +194,15 @@
                 @endphp
                 <article data-search-item
                          data-search-text="{{ $searchIndex }}"
-                         class="group flex flex-col overflow-hidden rounded-lg border border-slate-200/80 bg-white transition-all duration-300 hover:-translate-y-1 hover:shadow-lg">
+                         class="group flex flex-col overflow-hidden rounded-lg border border-slate-200/80 bg-white transition-colors hover:border-slate-300 hover:shadow-sm">
                     {{-- Visual / Thumbnail Header --}}
                     <div class="relative h-40 w-full overflow-hidden border-b border-slate-100 bg-slate-900">
                         @if ($imageExists)
                             <img src="{{ $imageUrl }}"
                                  alt="{{ $product->name }}"
-                                 class="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105">
+                                 class="h-full w-full object-cover">
                         @else
-                            <div class="flex h-full w-full flex-col justify-between bg-gradient-to-br from-slate-800 via-slate-900 to-[#005a50] p-4 text-white">
+                            <div class="flex h-full w-full flex-col justify-between bg-slate-800 p-4 text-white">
                                 <div class="flex items-center justify-between">
                                     <span class="tabular-nums rounded bg-white/10 px-2 py-0.5 text-[10px] font-semibold tracking-wide text-teal-200">
                                         {{ $product->code }}
@@ -214,20 +213,14 @@
                                 </div>
                                 <div class="flex items-center gap-3">
                                     <span class="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-white/10 text-teal-300 ring-1 ring-white/15">
-                                        @if ($product->order_type === 'lab_reservation')
-                                            <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
-                                                <path d="M9 3h6"/>
-                                                <path d="M10 3v6L4.5 19a1.5 1.5 0 0 0 1.3 2.2h12.4a1.5 1.5 0 0 0 1.3-2.2L14 9V3"/>
-                                                <path d="M7.5 14h9"/>
-                                            </svg>
-                                        @elseif ($product->order_type === 'pre_order')
-                                            <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                                        @if ($product->order_type === 'pre_order')
+                                            <svg width="24" height="24" class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                                                 <path d="M12 2 2 7l10 5 10-5-10-5z"/>
                                                 <path d="m2 17 10 5 10-5"/>
                                                 <path d="m2 12 10 5 10-5"/>
                                             </svg>
                                         @else
-                                            <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
+                                            <svg width="24" height="24" class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8">
                                                 <rect x="4" y="4" width="16" height="16" rx="2"/>
                                                 <rect x="9" y="9" width="6" height="6"/>
                                                 <path d="M9 1v3M15 1v3M9 20v3M15 20v3M20 9h3M20 14h3M1 9h3M1 14h3"/>
@@ -311,14 +304,14 @@
                         {{-- Actions --}}
                         <div class="mt-3.5 flex items-center gap-2 pt-1">
                             <a href="{{ route('b2b.detail', $product->id) }}"
-                               class="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#00998a] px-3 py-2 text-xs font-semibold text-white transition hover:bg-[#007d71] active:scale-95">
+                               class="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#00877A] px-3 py-2 text-xs font-semibold text-white transition hover:bg-[#007266] active:scale-[0.98]">
                                 {{ $meta['cta'] }}
                             </a>
                             <a href="{{ route('b2b.detail', $product->id) }}"
                                title="Lihat Detail & Simulasi Pajak"
                                aria-label="Lihat Detail {{ $product->name }}"
-                               class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:border-[#00897b] hover:text-[#00897b] active:scale-95">
-                                <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                               class="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:border-[#00877A] hover:text-[#00877A] active:scale-[0.98]">
+                                <svg width="16" height="16" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                     <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
                                     <circle cx="12" cy="12" r="3"/>
                                 </svg>
@@ -332,7 +325,7 @@
         {{-- Live Search Empty State --}}
         <div id="b2b-live-search-empty" class="hidden rounded-lg border border-slate-200/80 bg-white px-6 py-12 text-center">
             <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-lg bg-slate-100 text-slate-400">
-                <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <svg width="24" height="24" class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <circle cx="11" cy="11" r="8"/>
                     <path d="m21 21-4.3-4.3"/>
                 </svg>
@@ -341,7 +334,7 @@
             <p class="mt-1 text-xs text-slate-500">Tidak ada item katalog yang cocok dengan kata kunci pencarian Anda.</p>
             <button type="button"
                     onclick="if (window.b2bApplySearch) { document.getElementById('b2b-global-search').value = ''; window.b2bApplySearch('', true); }"
-                    class="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 active:scale-95">
+                    class="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 active:scale-[0.98]">
                 Reset Pencarian
             </button>
         </div>
@@ -349,7 +342,7 @@
         {{-- Server-side Filter Empty State --}}
         <section class="rounded-lg border border-slate-200/80 bg-white px-6 py-12 text-center">
             <div class="mx-auto flex h-12 w-12 items-center justify-center rounded-lg bg-slate-100 text-slate-400">
-                <svg class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <svg width="24" height="24" class="h-6 w-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                     <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/>
                 </svg>
             </div>
@@ -381,7 +374,7 @@
                     </p>
                 </div>
             </div>
-            <a href="{{ route('b2b.profil') }}"
+            <a href="{{ route('b2b.profil', ['tab' => 'pajak']) }}"
                class="shrink-0 rounded-lg border border-[#00897b]/30 bg-white px-3 py-1.5 text-xs font-semibold text-[#00897b] transition hover:bg-white/80 active:scale-95">
                 Cek NPWP &amp; NIB Perusahaan
             </a>

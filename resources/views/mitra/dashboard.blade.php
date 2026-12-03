@@ -80,8 +80,8 @@
                 @endif
 
                 <a href="{{ route('b2b.katalog') }}"
-                   class="inline-flex items-center gap-1.5 rounded-lg bg-[#00998a] px-3.5 py-1.5 text-xs font-semibold text-white transition hover:bg-[#007d71] active:scale-95">
-                    <svg class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
+                   class="inline-flex items-center gap-1.5 rounded-lg bg-[#00877A] px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#007266] active:scale-[0.98]">
+                    <svg width="14" height="14" class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4">
                         <path d="M12 5v14M5 12h14"/>
                     </svg>
                     Jelajahi Katalog B2B
@@ -95,7 +95,7 @@
     {{-- ===================================================================== --}}
     <section class="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-4">
         {{-- KPI 1: Pesanan Aktif --}}
-        <div class="group rounded-lg border border-slate-200/80 bg-white p-4 transition-all duration-300 hover:-translate-y-1 hover:shadow-lg">
+        <div class="group rounded-lg border border-slate-200/80 bg-white p-4 transition-colors hover:border-slate-300 hover:shadow-sm">
             <div class="flex items-start justify-between gap-2">
                 <div>
                     <p class="text-xs font-medium text-slate-500">Pesanan Aktif</p>
@@ -103,8 +103,8 @@
                         {{ $kpis['pesanan_aktif'] }}
                     </p>
                 </div>
-                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#e6f7f5] text-[#00897b] transition-transform duration-300 group-hover:scale-105">
-                    <svg class="h-4.5 w-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#e6f7f5] text-[#00897b]">
+                    <svg width="18" height="18" class="h-4.5 w-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/>
                         <rect x="9" y="3" width="6" height="4" rx="1"/>
                         <path d="m9 14 2 2 4-4"/>
@@ -121,7 +121,7 @@
         </div>
 
         {{-- KPI 2: Total Transaksi B2B --}}
-        <div class="group rounded-lg border border-slate-200/80 bg-white p-4 transition-all duration-300 hover:-translate-y-1 hover:shadow-lg">
+        <div class="group rounded-lg border border-slate-200/80 bg-white p-4 transition-colors hover:border-slate-300 hover:shadow-sm">
             <div class="flex items-start justify-between gap-2">
                 <div class="min-w-0">
                     <p class="text-xs font-medium text-slate-500">Total Transaksi B2B</p>
@@ -130,8 +130,8 @@
                         Rp {{ number_format($kpis['total_transaksi_nilai'], 0, ',', '.') }}
                     </p>
                 </div>
-                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 transition-transform duration-300 group-hover:scale-105">
-                    <svg class="h-4.5 w-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600">
+                    <svg width="18" height="18" class="h-4.5 w-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
                     </svg>
                 </span>
@@ -142,7 +142,7 @@
         </div>
 
         {{-- KPI 3: Tagihan Berjalan --}}
-        <div class="group rounded-lg border border-slate-200/80 bg-white p-4 transition-all duration-300 hover:-translate-y-1 hover:shadow-lg">
+        <div class="group rounded-lg border border-slate-200/80 bg-white p-4 transition-colors hover:border-slate-300 hover:shadow-sm">
             <div class="flex items-start justify-between gap-2">
                 <div class="min-w-0">
                     <p class="text-xs font-medium text-slate-500">Tagihan Berjalan</p>
@@ -150,8 +150,8 @@
                         Rp {{ number_format($kpis['tagihan_berjalan_nilai'], 0, ',', '.') }}
                     </p>
                 </div>
-                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-600 transition-transform duration-300 group-hover:scale-105">
-                    <svg class="h-4.5 w-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-600">
+                    <svg width="18" height="18" class="h-4.5 w-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <path d="M14 2H6a2 2 0 0 0-2 2v16l3-2 2 2 2-2 2 2 3-2V8z"/>
                         <path d="M14 2v6h6"/>
                         <path d="M8 13h6M8 17h4"/>
@@ -168,7 +168,7 @@
         </div>
 
         {{-- KPI 4: Fasilitas Lab Tersewa --}}
-        <div class="group rounded-lg border border-slate-200/80 bg-white p-4 transition-all duration-300 hover:-translate-y-1 hover:shadow-lg">
+        <div class="group rounded-lg border border-slate-200/80 bg-white p-4 transition-colors hover:border-slate-300 hover:shadow-sm">
             <div class="flex items-start justify-between gap-2">
                 <div>
                     <p class="text-xs font-medium text-slate-500">Fasilitas Lab Tersewa</p>
@@ -176,8 +176,8 @@
                         {{ $kpis['lab_tersewa'] }}
                     </p>
                 </div>
-                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-sky-50 text-sky-600 transition-transform duration-300 group-hover:scale-105">
-                    <svg class="h-4.5 w-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-sky-50 text-sky-600">
+                    <svg width="18" height="18" class="h-4.5 w-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <path d="M9 3h6"/>
                         <path d="M10 3v6L4.5 19a1.5 1.5 0 0 0 1.3 2.2h12.4a1.5 1.5 0 0 0 1.3-2.2L14 9V3"/>
                         <path d="M7.5 14h9"/>
@@ -350,15 +350,13 @@
                                 </td>
 
                                 <td class="px-5 py-3.5 align-top text-right whitespace-nowrap">
-                                    @if ($product)
-                                        <a href="{{ route('b2b.detail', $product->id) }}"
-                                           class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 transition hover:border-[#00897b] hover:text-[#00897b] active:scale-95">
-                                            Lihat Detail
-                                            <svg class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-                                                <path d="m9 18 6-6-6-6"/>
-                                            </svg>
-                                        </a>
-                                    @endif
+                                    <a href="{{ $order->order_type === 'lab_reservation' ? route('b2b.reservasi.detail', $order->id) : route('b2b.pesanan.detail', $order->id) }}"
+                                       class="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 transition-colors hover:border-[#00877A] hover:text-[#00877A] active:scale-[0.98]">
+                                        {{ $order->order_type === 'lab_reservation' ? 'Lacak & QR Pass' : 'Detail Pesanan' }}
+                                        <svg width="12" height="12" class="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                                            <path d="m9 18 6-6-6-6"/>
+                                        </svg>
+                                    </a>
                                 </td>
                             </tr>
                         @endforeach
@@ -369,7 +367,7 @@
             {{-- Live Search / Filter Empty State --}}
             <div id="b2b-live-search-empty" class="hidden border-t border-slate-100 px-6 py-10 text-center">
                 <div class="mx-auto flex h-11 w-11 items-center justify-center rounded-lg bg-slate-100 text-slate-400">
-                    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <svg width="20" height="20" class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <circle cx="11" cy="11" r="8"/>
                         <path d="m21 21-4.3-4.3"/>
                     </svg>
@@ -378,7 +376,7 @@
                 <p class="mt-1 text-xs text-slate-500">Coba kata kunci lain atau reset filter pencarian Anda.</p>
                 <button type="button"
                         onclick="if (window.b2bApplySearch) { document.getElementById('b2b-global-search').value = ''; window.b2bApplySearch('', true); } document.querySelector('[data-status-filter=all]')?.click();"
-                        class="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 active:scale-95">
+                        class="mt-3 inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 active:scale-[0.98]">
                     Reset Filter &amp; Pencarian
                 </button>
             </div>
@@ -388,10 +386,10 @@
         {{-- KESIAPAN DOKUMEN PAJAK & BANTUAN KOMERSIAL                        --}}
         {{-- ================================================================= --}}
         <section class="grid grid-cols-1 gap-3.5 md:grid-cols-2">
-            <div class="rounded-lg border border-slate-200/80 bg-white p-4 transition-all duration-300 hover:-translate-y-1 hover:shadow-lg">
+            <div class="rounded-lg border border-slate-200/80 bg-white p-4 transition-colors hover:border-slate-300 hover:shadow-sm">
                 <div class="flex items-start gap-3">
                     <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[#e6f7f5] text-[#00897b]">
-                        <svg class="h-4.5 w-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <svg width="18" height="18" class="h-4.5 w-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                             <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
                             <polyline points="14 2 14 8 20 8"/>
                             <path d="m9 15 2 2 4-4"/>
@@ -406,11 +404,11 @@
                 </div>
             </div>
 
-            <div class="rounded-lg border border-slate-200/80 bg-white p-4 transition-all duration-300 hover:-translate-y-1 hover:shadow-lg">
+            <div class="rounded-lg border border-slate-200/80 bg-white p-4 transition-colors hover:border-slate-300 hover:shadow-sm">
                 <div class="flex items-center justify-between gap-3">
                     <div class="flex items-start gap-3">
                         <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600">
-                            <svg class="h-4.5 w-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <svg width="18" height="18" class="h-4.5 w-4.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                                 <circle cx="12" cy="12" r="10"/>
                                 <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/>
                                 <path d="M12 17h.01"/>
@@ -424,7 +422,7 @@
                         </div>
                     </div>
                     <a href="{{ route('b2b.katalog') }}"
-                       class="shrink-0 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-[#00897b] transition hover:border-[#00897b] hover:bg-[#e6f7f5] active:scale-95">
+                       class="shrink-0 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-[#00877A] transition-colors hover:border-[#00877A] hover:bg-[#e6f7f5] active:scale-[0.98]">
                         Buka Katalog
                     </a>
                 </div>
@@ -436,7 +434,7 @@
         {{-- ================================================================= --}}
         <section class="rounded-lg border border-slate-200/80 bg-white px-6 py-10 text-center">
             <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-xl bg-[#e6f7f5] text-[#00897b]">
-                <svg class="h-7 w-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <svg width="28" height="28" class="h-7 w-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M4.5 16.5c-1.5 1.26-2 5-2 5s3.74-.5 5-2c.71-.84.7-2.13-.09-2.91a2.18 2.18 0 0 0-2.91-.09z"/>
                     <path d="m12 15-3-3a22 22 0 0 1 2-3.95A12.88 12.88 0 0 1 22 2c0 2.72-.78 7.5-6 11a22.35 22.35 0 0 1-4 2z"/>
                     <path d="M9 12H4s.55-3.03 2-4c1.62-1.08 5 0 5 0"/>
@@ -449,16 +447,16 @@
             </p>
             <div class="mt-5 flex flex-wrap items-center justify-center gap-2.5">
                 <a href="{{ route('b2b.katalog') }}"
-                   class="inline-flex items-center gap-2 rounded-lg border border-[#00897b] bg-white px-4 py-2 text-xs font-semibold text-[#00897b] transition hover:bg-[#e6f7f5] active:scale-95">
-                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                   class="inline-flex items-center gap-2 rounded-lg border border-[#00877A] bg-white px-4 py-2 text-xs font-semibold text-[#00877A] transition-colors hover:bg-[#e6f7f5] active:scale-[0.98]">
+                    <svg width="16" height="16" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/>
                         <path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/>
                     </svg>
                     Jelajahi Katalog Riset
                 </a>
-                <a href="{{ route('b2b.katalog', ['order_type' => 'lab_reservation']) }}"
-                   class="inline-flex items-center gap-2 rounded-lg bg-[#00998a] px-4 py-2 text-xs font-semibold text-white transition hover:bg-[#007d71] active:scale-95">
-                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <a href="{{ route('b2b.reservasi.index') }}"
+                   class="inline-flex items-center gap-2 rounded-lg bg-[#00877A] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#007266] active:scale-[0.98]">
+                    <svg width="16" height="16" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <path d="M9 3h6"/>
                         <path d="M10 3v6L4.5 19a1.5 1.5 0 0 0 1.3 2.2h12.4a1.5 1.5 0 0 0 1.3-2.2L14 9V3"/>
                     </svg>
@@ -479,7 +477,7 @@
                 </div>
             </div>
             <div class="grid grid-cols-1 gap-3.5 md:grid-cols-3">
-                <div class="rounded-lg border border-slate-200/80 bg-white p-4 transition-all duration-300 hover:-translate-y-1 hover:shadow-lg">
+                <div class="rounded-lg border border-slate-200/80 bg-white p-4 transition-colors hover:border-slate-300 hover:shadow-sm">
                     <div class="flex items-center justify-between">
                         <span class="tabular-nums flex h-6 w-6 items-center justify-center rounded-md bg-[#e6f7f5] text-xs font-bold text-[#00897b]">1</span>
                         <span class="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700">Legalitas B2B</span>
@@ -493,7 +491,7 @@
                     </a>
                 </div>
 
-                <div class="rounded-lg border border-slate-200/80 bg-white p-4 transition-all duration-300 hover:-translate-y-1 hover:shadow-lg">
+                <div class="rounded-lg border border-slate-200/80 bg-white p-4 transition-colors hover:border-slate-300 hover:shadow-sm">
                     <div class="flex items-center justify-between">
                         <span class="tabular-nums flex h-6 w-6 items-center justify-center rounded-md bg-[#e6f7f5] text-xs font-bold text-[#00897b]">2</span>
                         <span class="rounded-full bg-sky-50 px-2 py-0.5 text-[10px] font-semibold text-sky-700">Tarif B2B</span>
@@ -507,7 +505,7 @@
                     </a>
                 </div>
 
-                <div class="rounded-lg border border-slate-200/80 bg-white p-4 transition-all duration-300 hover:-translate-y-1 hover:shadow-lg">
+                <div class="rounded-lg border border-slate-200/80 bg-white p-4 transition-colors hover:border-slate-300 hover:shadow-sm">
                     <div class="flex items-center justify-between">
                         <span class="tabular-nums flex h-6 w-6 items-center justify-center rounded-md bg-[#e6f7f5] text-xs font-bold text-[#00897b]">3</span>
                         <span class="rounded-full bg-teal-50 px-2 py-0.5 text-[10px] font-semibold text-[#007266]">100% Lunas</span>
