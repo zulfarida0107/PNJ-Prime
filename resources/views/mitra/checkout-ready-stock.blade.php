@@ -50,6 +50,13 @@
 
     $initialPaymentMethod = old('payment_method', $orderData['payment_method'] ?? 'va_mandiri_blu');
     $initialPaymentMethod = $initialPaymentMethod === 'qris' ? 'qris' : 'va_mandiri_blu';
+
+    $negoStatus = $shippingNegotiation['approval_status'] ?? 'none';
+    $isNegoApproved = $negoStatus === 'approved' && isset($shippingNegotiation['adjusted_shipping']) && $shippingNegotiation['adjusted_shipping'] !== null;
+    $isNegoPending = $negoStatus === 'pending';
+    $approvedShippingCost = $isNegoApproved ? (float) $shippingNegotiation['adjusted_shipping'] : (float) $defaultAutoShipping;
+    $approvedCourierOption = $isNegoApproved ? ($shippingNegotiation['courier_option'] ?? 'kargo_rekanan') : 'kurir_standar';
+    $approvedRefCode = $isNegoApproved ? ($shippingNegotiation['ref_code'] ?? '') : '';
 @endphp
 
 @push('styles')
@@ -268,26 +275,58 @@
         </div>
     </div>
 
-    {{-- Banner Penyesuaian Tarif Kargo (Hanya tampil saat user menerapkan penyesuaian dari Live Chat Admin) --}}
-    <div id="rs-manual-applied-banner" class="{{ $initialMode === 'manual' ? '' : 'hidden' }} flex flex-wrap items-center justify-between gap-3 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs">
+    {{-- Banner Penyesuaian Tarif Kargo (Hanya tampil jika Admin RTPU SUDAH ACC resmi) --}}
+    <div id="rs-manual-applied-banner" class="{{ $isNegoApproved ? '' : 'hidden' }} flex flex-wrap items-center justify-between gap-3 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs">
         <div class="flex items-center gap-2.5">
             <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white">
                 <svg width="14" height="14" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="m9 12 2 2 4-4"/></svg>
             </span>
             <div>
                 <p class="font-bold text-emerald-900">
-                    <span id="rs-manual-banner-title">Penyesuaian Tarif Kargo bersama Admin RTPU Aktif</span>
-                    <span id="rs-manual-savings-badge" class="ml-1.5 rounded bg-emerald-600 px-1.5 py-0.5 text-[10px] font-bold text-white">TARIF KESEPAKATAN</span>
+                    <span id="rs-manual-banner-title">
+                        {{ $approvedCourierOption === 'ambil_mandiri' ? 'Opsi Ambil Mandiri di Gedung RTPU PNJ (Rp 0) Disetujui Admin RTPU' : 'Penyesuaian Tarif Kargo Disetujui (ACC) Admin RTPU' }}
+                    </span>
+                    <span id="rs-manual-savings-badge" class="ml-1.5 rounded bg-emerald-600 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                        {{ $approvedCourierOption === 'ambil_mandiri' ? 'GRATIS ONGKIR (READONLY)' : 'ACC ADMIN RTPU (READONLY)' }}
+                    </span>
                 </p>
                 <p class="text-[11px] text-emerald-800">
-                    Nota penyesuaian <strong id="rs-nego-ref-label" class="tabular-nums">#INV-ADJ-ONGKIR-{{ now()->format('Y') }}-092</strong> telah disinkronkan dengan rincian pembayaran checkout B2B.
+                    Nota penyesuaian resmi <strong id="rs-nego-ref-label" class="tabular-nums">{{ $approvedRefCode ?: '#INV-ADJ-ONGKIR' }}</strong>
+                    sebesar <strong id="rs-nego-approved-nominal-label" class="tabular-nums">Rp {{ number_format($approvedShippingCost, 0, ',', '.') }}</strong> telah diterapkan secara readonly ke total tagihan checkout B2B.
                 </p>
             </div>
         </div>
         <button type="button" id="rs-open-chat-from-banner"
                 class="rounded-md border border-emerald-300 bg-white px-2.5 py-1 text-[11px] font-semibold text-emerald-700 transition hover:bg-emerald-100 active:scale-95">
-            Ubah Tarif via Chat Admin
+            Lihat Detail ACC
         </button>
+    </div>
+
+    {{-- Banner Status Menunggu ACC Admin RTPU (Ongkir checkout TIDAK berubah selama belum ACC) --}}
+    <div id="rs-pending-nego-banner" class="{{ $isNegoPending ? '' : 'hidden' }} flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50 px-4 py-2.5 text-xs">
+        <div class="flex items-center gap-2.5">
+            <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-amber-500 text-white">
+                <svg width="14" height="14" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+            </span>
+            <div>
+                <p class="font-bold text-amber-900">
+                    Menunggu ACC Admin RTPU
+                    <span class="ml-1.5 rounded bg-amber-500 px-1.5 py-0.5 text-[10px] font-bold text-white">PENDING</span>
+                </p>
+                <p id="rs-pending-banner-desc" class="text-[11px] text-amber-800">
+                    Pengajuan penyesuaian tarif ongkir Anda telah dikirim ke Pusat Pesan Admin RTPU. Selama belum di-ACC, ongkir checkout tetap menggunakan tarif standar.
+                </p>
+            </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+            <button type="button" class="rs-btn-check-acc rounded-md bg-amber-600 px-3 py-1.5 text-[11px] font-bold text-white transition hover:bg-amber-700 disabled:opacity-60 active:scale-95">
+                Cek Status ACC
+            </button>
+            <button type="button" id="rs-open-chat-from-pending"
+                    class="rounded-md border border-amber-300 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-amber-800 transition hover:bg-amber-100 active:scale-95">
+                Buka Widget
+            </button>
+        </div>
     </div>
 
     {{-- Banner Pesanan Aktif jika sudah tersimpan di DB --}}
@@ -339,10 +378,10 @@
     {{-- ===================================================================== --}}
     <form id="rs-checkout-form" method="POST" action="{{ route('b2b.checkout.ready-stock.store', $product->id) }}">
         @csrf
-        <input type="hidden" name="shipping_mode" id="rs-input-shipping-mode" value="{{ $initialMode }}">
-        <input type="hidden" name="courier_option" id="rs-input-courier-option" value="{{ $initialMode === 'manual' ? 'kargo_rekanan' : 'kurir_standar' }}">
-        <input type="hidden" name="shipping_cost" id="rs-input-shipping-cost" value="{{ $initialMode === 'manual' ? 450000 : (int) $defaultAutoShipping }}">
-        <input type="hidden" name="nego_reference" id="rs-input-nego-reference" value="{{ $initialMode === 'manual' ? '#INV-ADJ-ONGKIR-' . now()->format('Y') . '-092' : '' }}">
+        <input type="hidden" name="shipping_mode" id="rs-input-shipping-mode" value="{{ $isNegoApproved ? 'manual' : 'otomatis' }}">
+        <input type="hidden" name="courier_option" id="rs-input-courier-option" value="{{ $approvedCourierOption }}">
+        <input type="hidden" name="shipping_cost" id="rs-input-shipping-cost" value="{{ (int) $approvedShippingCost }}">
+        <input type="hidden" name="nego_reference" id="rs-input-nego-reference" value="{{ $approvedRefCode }}">
 
         <div class="grid grid-cols-1 gap-4 lg:grid-cols-12">
             {{-- KOLOM KIRI: PRODUK + PENGIRIMAN + 1 KARTU EKSPEDISI AKTIF + KETENTUAN --}}
@@ -679,7 +718,7 @@
                     </section>
 
                     {{-- Kartu Pemicu Chat Admin Penyesuaian Ongkir (Tepat di Bawah Badge MANDIRI) --}}
-                    <section class="rounded-xl border border-slate-200/80 bg-white p-4 shadow-2xs">
+                    <section class="rounded-xl border border-slate-200/80 bg-white p-4 shadow-2xs space-y-2.5">
                         <div class="flex items-center justify-between gap-3">
                             <div class="flex items-start gap-2.5">
                                 <span class="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#E6F4F2] text-[#00877A]">
@@ -687,12 +726,29 @@
                                 </span>
                                 <div>
                                     <p class="text-xs font-bold text-slate-900">Butuh penyesuaian tarif kargo / ambil mandiri?</p>
-                                    <p class="mt-0.5 text-[11px] leading-snug text-slate-500">Diskusikan opsi kargo rekanan atau ambil mandiri Rp 0 dengan Admin RTPU.</p>
+                                    <p class="mt-0.5 text-[11px] leading-snug text-slate-500">Ajukan usulan ke Admin RTPU; ongkir berubah setelah mendapat ACC resmi.</p>
                                 </div>
                             </div>
                             <button type="button" id="rs-open-chat-card-btn"
                                     class="shrink-0 rounded-lg border border-[#00877A]/30 bg-[#E6F4F2] px-3 py-1.5 text-[11px] font-bold text-[#00877A] transition hover:bg-[#00877A] hover:text-white active:scale-95">
                                 Chat Admin
+                            </button>
+                        </div>
+
+                        {{-- Status ACC Ringkas di Kartu Checkout --}}
+                        <div id="rs-card-status-pending" class="{{ $isNegoPending ? '' : 'hidden' }} flex items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px]">
+                            <span class="font-bold text-amber-800">Menunggu ACC Admin RTPU</span>
+                            <button type="button" class="rs-btn-check-acc rounded bg-amber-600 px-2.5 py-1 text-[10.5px] font-bold text-white hover:bg-amber-700 disabled:opacity-60 active:scale-95">
+                                Cek Status ACC
+                            </button>
+                        </div>
+
+                        <div id="rs-card-status-approved" class="{{ $isNegoApproved ? '' : 'hidden' }} flex items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-[11px]">
+                            <span class="font-bold text-emerald-800 tabular-nums">
+                                ACC Admin: <span id="rs-card-approved-amount">Rp {{ number_format($approvedShippingCost, 0, ',', '.') }}</span> (Readonly)
+                            </span>
+                            <button type="button" class="rs-btn-check-acc rounded border border-emerald-300 bg-white px-2 py-0.5 text-[10px] font-bold text-emerald-700 hover:bg-emerald-100 disabled:opacity-60">
+                                Cek Ulang
                             </button>
                         </div>
                     </section>
@@ -1376,64 +1432,110 @@
 </div>
 
 {{-- ========================================================================= --}}
-{{-- LIVE CHAT DRAWER: PENYESUAIAN TARIF KARGO BERSAMA ADMIN RTPU              --}}
+{{-- WIDGET PENGAJUAN PENYESUAIAN TARIF ONGKIR KE ADMIN RTPU (SINKRON JSON)    --}}
 {{-- ========================================================================= --}}
 <div id="rs-chat-drawer" class="no-print fixed right-5 bottom-5 z-40 hidden w-full max-w-sm overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl">
     <div class="flex items-center justify-between bg-[#00877A] px-4 py-3 text-white">
         <div class="flex items-center gap-2.5">
-            <span class="flex h-8 w-8 items-center justify-center rounded-full bg-white/15 text-xs font-bold">BS</span>
+            <span class="flex h-8 w-8 items-center justify-center rounded-full bg-white/15 text-xs font-bold">RTPU</span>
             <div>
-                <p class="text-xs font-bold">Bambang Sujarwo, S.T. <span class="ml-1 rounded bg-emerald-400/25 px-1.5 py-0.5 text-[9px] uppercase">Online</span></p>
-                <p class="text-[10px] text-teal-100">Admin Logistik &amp; Ekspedisi RTPU PNJ</p>
+                <p class="text-xs font-bold">Admin Logistik RTPU PNJ <span class="ml-1 rounded bg-emerald-400/25 px-1.5 py-0.5 text-[9px] uppercase">Sinkron</span></p>
+                <p class="text-[10px] text-teal-100">Pengajuan Penyesuaian Tarif Ongkir B2B</p>
             </div>
         </div>
-        <button type="button" id="rs-close-chat-btn" class="rounded p-1 text-white/80 hover:bg-white/10 hover:text-white" aria-label="Tutup Live Chat">&times;</button>
+        <button type="button" id="rs-close-chat-btn" class="rounded p-1 text-white/80 hover:bg-white/10 hover:text-white" aria-label="Tutup Widget Chat Admin">&times;</button>
     </div>
 
     <div class="flex items-center justify-between border-b border-slate-200 bg-slate-50 px-3.5 py-1.5 text-[10px]">
-        <span class="font-bold text-[#007266]">Live Chat B2B &bull; Penyesuaian Tarif Kargo</span>
-        <span class="text-slate-400">Respon &lt; 2 mnt</span>
+        <span class="font-bold text-[#007266]">Terhubung ke Pusat Pesan Admin RTPU</span>
+        <a id="rs-drawer-inbox-link" href="{{ $shippingNegotiation['inbox_url'] ?? route('b2b.inbox.index') }}" class="font-semibold text-[#00877A] hover:underline">Buka Inbox &rarr;</a>
     </div>
 
-    <div id="rs-chat-messages" class="max-h-56 space-y-2.5 overflow-y-auto bg-slate-50 p-3.5 text-[11px]">
+    {{-- Status ACC di dalam Widget --}}
+    <div id="rs-drawer-status-box" class="border-b border-slate-200 px-3.5 py-2.5 text-[11px] {{ $isNegoApproved ? 'bg-emerald-50' : ($isNegoPending ? 'bg-amber-50' : 'bg-slate-50/70') }}">
+        <div class="flex items-center justify-between gap-2">
+            <span id="rs-drawer-status-badge" class="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold {{ $isNegoApproved ? 'bg-emerald-600 text-white' : ($isNegoPending ? 'bg-amber-500 text-white' : 'bg-slate-200 text-slate-700') }}">
+                {{ $isNegoApproved ? 'Disetujui Admin RTPU' : ($isNegoPending ? 'Menunggu ACC Admin RTPU' : 'Belum Ada Pengajuan') }}
+            </span>
+            <button type="button" class="rs-btn-check-acc {{ $isNegoPending || $isNegoApproved ? '' : 'hidden' }} rounded-md border border-[#00877A]/30 bg-white px-2.5 py-1 text-[10.5px] font-bold text-[#007266] transition hover:bg-[#E6F4F2] disabled:opacity-60 active:scale-95">
+                Cek Status ACC
+            </button>
+        </div>
+        <p id="rs-drawer-status-text" class="mt-1 text-[10.5px] leading-snug {{ $isNegoApproved ? 'text-emerald-800' : ($isNegoPending ? 'text-amber-800' : 'text-slate-600') }}">
+            @if ($isNegoApproved)
+                Tarif resmi <strong>Rp {{ number_format($approvedShippingCost, 0, ',', '.') }}</strong> ({{ $shippingNegotiation['expedition_label'] ?? '' }}) telah di-ACC Admin RTPU dan diterapkan secara readonly ke total checkout.
+            @elseif ($isNegoPending)
+                Pengajuan Anda sedang ditinjau Admin RTPU. Ongkir checkout tidak berubah hingga disetujui (ACC).
+            @else
+                Ajukan usulan Kargo Rekanan Manual atau Ambil Mandiri Rp 0. Ongkir checkout baru diperbarui setelah Admin RTPU menerbitkan persetujuan (ACC).
+            @endif
+        </p>
+
+        {{-- Nominal Resmi Readonly jika sudah ACC --}}
+        <div id="rs-drawer-approved-readonly-box" class="{{ $isNegoApproved ? '' : 'hidden' }} mt-2 flex items-center gap-2 rounded-lg border border-emerald-200 bg-white px-2.5 py-1.5">
+            <span class="text-[10px] font-bold text-slate-500 shrink-0">Tarif Resmi ACC:</span>
+            <input type="text" id="rs-drawer-approved-readonly-input" readonly
+                   value="Rp {{ number_format($approvedShippingCost, 0, ',', '.') }}"
+                   class="tabular-nums w-full bg-transparent text-xs font-extrabold text-[#00877A] outline-none cursor-not-allowed">
+            <svg width="13" height="13" class="h-3.5 w-3.5 shrink-0 text-emerald-600" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        </div>
+    </div>
+
+    {{-- Riwayat Pesan Sinkron --}}
+    <div id="rs-chat-messages" class="max-h-44 space-y-2 overflow-y-auto bg-slate-50 p-3 text-[11px]">
         <div class="rounded-lg border border-teal-200/70 bg-white p-2.5">
-            <p class="text-[10px] font-bold text-[#00877A] uppercase">Konteks Pesanan Tersemat</p>
-            <p class="mt-0.5 font-semibold text-slate-800">{{ $product->name }} &bull; {{ $companyAddress }}</p>
-        </div>
-        <div class="rounded-lg border border-slate-200 bg-white p-2.5 text-slate-700 shadow-2xs">
-            <p>Halo <strong>{{ $picName }}</strong> ({{ $companyName }})! Silakan pilih opsi penyesuaian tarif di bawah untuk menerapkan <strong>Kargo Rekanan Manual</strong>, <strong>Ambil Mandiri di PNJ (Rp 0)</strong>, atau tetap menggunakan <strong>Kurir Standar</strong>.</p>
+            <p class="text-[10px] font-bold text-[#00877A] uppercase">Konteks Produk Checkout</p>
+            <p class="mt-0.5 font-semibold text-slate-800">{{ $product->name }} ({{ $product->code }})</p>
         </div>
     </div>
 
-    <div class="border-t border-slate-200 bg-white p-3 space-y-2.5">
+    {{-- Form Pengajuan Penyesuaian Tarif ke Admin RTPU (POST/AJAX) --}}
+    <form id="rs-nego-request-form" class="border-t border-slate-200 bg-white p-3 space-y-2.5 text-[11px]">
+        <input type="hidden" id="rs-nego-client-msg-id" name="client_msg_id" value="">
+
         <div>
-            <p class="mb-1.5 text-[10px] font-bold text-slate-500 uppercase">Pilihan Cepat Penyesuaian:</p>
-            <div class="flex flex-wrap gap-1.5">
-                <button type="button" data-nego-cost="450000" data-nego-courier="kargo_rekanan"
-                        class="rs-nego-chip rounded-full border border-[#00877A] bg-[#E6F4F2] px-2.5 py-1 text-[10px] font-bold text-[#007266] transition hover:bg-teal-100 active:scale-95">
-                    Kargo Rekanan Manual (Rp 450.000)
-                </button>
-                <button type="button" data-nego-cost="0" data-nego-courier="ambil_mandiri"
-                        class="rs-nego-chip rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[10px] font-bold text-slate-700 transition hover:bg-slate-50 active:scale-95">
-                    Ambil Mandiri di PNJ &mdash; Rp 0
-                </button>
-                <button type="button" data-nego-cost="auto" data-nego-courier="kurir_standar"
-                        class="rs-nego-chip rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[10px] font-bold text-slate-600 transition hover:bg-slate-50 active:scale-95">
-                    Tetap Kurir Standar
-                </button>
+            <p class="mb-1 text-[10px] font-bold text-slate-600 uppercase">Pilih Opsi Pengiriman Diajukan:</p>
+            <div class="grid grid-cols-2 gap-1.5">
+                <label class="flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 font-semibold text-slate-700 has-[:checked]:border-[#00877A] has-[:checked]:bg-[#E6F4F2] has-[:checked]:text-[#007266]">
+                    <input type="radio" name="nego_courier_option" value="kargo_rekanan" checked class="sr-only rs-nego-option-radio">
+                    <span class="truncate">Kargo Rekanan Manual</span>
+                </label>
+                <label class="flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 font-semibold text-slate-700 has-[:checked]:border-[#00877A] has-[:checked]:bg-[#E6F4F2] has-[:checked]:text-[#007266]">
+                    <input type="radio" name="nego_courier_option" value="ambil_mandiri" class="sr-only rs-nego-option-radio">
+                    <span class="truncate">Ambil Mandiri (Rp 0)</span>
+                </label>
             </div>
         </div>
 
-        <div class="flex items-center gap-1.5">
-            <input type="number" id="rs-custom-nego-input" min="0" step="10000" value="450000"
-                   placeholder="Nominal ongkir manual (Rp)"
-                   class="tabular-nums h-8 flex-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 text-xs font-semibold text-slate-800 outline-none focus:border-[#00877A] focus:bg-white">
-            <button type="button" id="rs-apply-custom-nego"
-                    class="h-8 rounded-lg bg-[#00877A] px-3 text-[11px] font-bold text-white transition hover:bg-[#007266] active:scale-95">
-                Terapkan
-            </button>
+        <div>
+            <label for="rs-nego-proposed-cost" class="mb-1 block text-[10px] font-bold text-slate-600 uppercase">Usulan Nominal Ongkir (Rp)</label>
+            <div class="flex items-center overflow-hidden rounded-lg border border-slate-200 bg-slate-50 focus-within:border-[#00877A] focus-within:bg-white">
+                <span class="border-r border-slate-200 px-2.5 py-1.5 text-[11px] font-bold text-slate-400">Rp</span>
+                <input type="number" id="rs-nego-proposed-cost" name="proposed_cost" min="0" step="1000" required
+                       value="{{ ($shippingNegotiation['proposed_shipping'] ?? null) !== null ? (int) $shippingNegotiation['proposed_shipping'] : 150000 }}"
+                       placeholder="Masukkan usulan nominal (Rp)"
+                       class="tabular-nums h-8 w-full bg-transparent px-2.5 text-xs font-bold text-slate-800 outline-none">
+            </div>
+            <p id="rs-nego-selfpickup-hint" class="hidden mt-1 text-[10px] text-[#007266]">
+                Otomatis Rp 0 — Ambil Mandiri di Gedung RTPU PNJ Depok (menunggu ACC Admin RTPU).
+            </p>
         </div>
-    </div>
+
+        <div>
+            <label for="rs-nego-notes" class="mb-1 block text-[10px] font-bold text-slate-600 uppercase">Catatan / Ekspedisi Rekanan</label>
+            <textarea id="rs-nego-notes" name="notes" rows="2" maxlength="500"
+                      placeholder="Contoh: Mohon gunakan Indah Cargo / Dakota Cargo dengan packing kayu, atau jadwal ambil mandiri."
+                      class="w-full resize-none rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] text-slate-800 outline-none focus:border-[#00877A] focus:bg-white"></textarea>
+        </div>
+
+        <p id="rs-nego-feedback" class="hidden rounded-lg px-2.5 py-1.5 text-[10.5px] font-semibold"></p>
+
+        <button type="submit" id="rs-nego-submit-btn"
+                class="w-full inline-flex items-center justify-center gap-1.5 rounded-lg bg-[#00877A] px-3 py-2 text-[11.5px] font-bold text-white transition hover:bg-[#007266] disabled:opacity-60 disabled:cursor-not-allowed active:scale-[0.98]">
+            <svg width="13" height="13" class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+            <span id="rs-nego-submit-label">Ajukan Penyesuaian Tarif ke Admin RTPU</span>
+        </button>
+    </form>
 </div>
 @endsection
 
@@ -1447,6 +1549,10 @@
         const primaryAddress = @json($companyAddress);
         const initialModal = @json($initialModal);
         let currentOrder = @json($orderData);
+        let currentNegotiation = @json($shippingNegotiation);
+        const negoSubmitUrl = @json(route('b2b.checkout.ready-stock.nego.submit', $product->id));
+        const negoStatusUrl = @json(route('b2b.checkout.ready-stock.nego.status', $product->id));
+        const productTitleLabel = @json($product->name . ' (' . $product->code . ')');
 
         const qtyInput = document.getElementById('rs-qty-input');
         const decBtn = document.getElementById('rs-qty-dec');
@@ -1457,11 +1563,48 @@
         const negoRefInput = document.getElementById('rs-input-nego-reference');
 
         const manualBanner = document.getElementById('rs-manual-applied-banner');
+        const pendingBanner = document.getElementById('rs-pending-nego-banner');
         const manualBannerTitle = document.getElementById('rs-manual-banner-title');
         const manualSavingsBadge = document.getElementById('rs-manual-savings-badge');
+        const negoRefLabel = document.getElementById('rs-nego-ref-label');
+        const negoApprovedNominalLabel = document.getElementById('rs-nego-approved-nominal-label');
         const modePill = document.getElementById('rs-mode-status-pill');
         const chatDrawer = document.getElementById('rs-chat-drawer');
         const payCards = document.querySelectorAll('.rs-pay-card');
+
+        const cardStatusPending = document.getElementById('rs-card-status-pending');
+        const cardStatusApproved = document.getElementById('rs-card-status-approved');
+        const cardApprovedAmount = document.getElementById('rs-card-approved-amount');
+        const drawerStatusBox = document.getElementById('rs-drawer-status-box');
+        const drawerStatusBadge = document.getElementById('rs-drawer-status-badge');
+        const drawerStatusText = document.getElementById('rs-drawer-status-text');
+        const drawerApprovedBox = document.getElementById('rs-drawer-approved-readonly-box');
+        const drawerApprovedInput = document.getElementById('rs-drawer-approved-readonly-input');
+        const drawerInboxLink = document.getElementById('rs-drawer-inbox-link');
+        const negoFeedbackEl = document.getElementById('rs-nego-feedback');
+
+        function generateClientMsgId(prefix) {
+            if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+                return prefix + '-' + window.crypto.randomUUID();
+            }
+            return prefix + '-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10);
+        }
+
+        function hasApprovedNegotiation() {
+            return Boolean(
+                currentNegotiation
+                && currentNegotiation.approval_status === 'approved'
+                && currentNegotiation.adjusted_shipping !== null
+                && currentNegotiation.adjusted_shipping !== undefined
+            );
+        }
+
+        function hasPendingNegotiation() {
+            return Boolean(
+                currentNegotiation
+                && currentNegotiation.approval_status === 'pending'
+            );
+        }
 
         // Single shipping card dynamic elements
         const shipTitleEl = document.getElementById('rs-ship-card-title');
@@ -1529,23 +1672,23 @@
             }
         }
 
-        function updateSingleShippingCard(courier, shippingCost, autoRate) {
+        function updateSingleShippingCard(courier, shippingCost, autoRate, refCode) {
             if (courier === 'ambil_mandiri') {
                 shipTitleEl.textContent = 'Ambil Mandiri di Gedung RTPU PNJ Depok (Self Pick-Up)';
-                shipBadgeEl.textContent = 'Gratis Ongkir';
+                shipBadgeEl.textContent = 'ACC Admin RTPU (Readonly)';
                 shipBadgeEl.className = 'rounded bg-emerald-600 px-1.5 py-0.5 text-[10px] font-bold text-white';
-                shipEtaEl.innerHTML = 'Jadwal Pengambilan: <strong>Hari Kerja 09:00 &ndash; 16:00 WIB</strong>';
-                shipDescEl.textContent = 'Tunjukkan Surat Tugas Perusahaan & Kode Pesanan B2B saat serah terima di Gudang RTPU PNJ Depok.';
+                shipEtaEl.innerHTML = 'Jadwal Pengambilan: <strong>Hari Kerja 09:00 &ndash; 16:00 WIB</strong>' + (refCode ? ' &bull; Nota ' + refCode : '');
+                shipDescEl.textContent = 'Tarif Rp 0 telah disetujui resmi oleh Admin RTPU. Tunjukkan Surat Tugas Perusahaan & Kode Pesanan B2B saat serah terima di Gudang RTPU PNJ Depok.';
                 shipOldPriceEl.textContent = formatIdr(autoRate);
                 shipOldPriceEl.classList.remove('hidden');
                 shipPriceEl.textContent = 'Rp 0';
-                shipModeLabelEl.textContent = 'Ambil di PNJ';
+                shipModeLabelEl.textContent = 'ACC Readonly';
             } else if (courier === 'kargo_rekanan') {
-                shipTitleEl.textContent = 'Kargo Rekanan Manual (Penyesuaian Admin RTPU)';
-                shipBadgeEl.textContent = 'Tarif Kesepakatan';
+                shipTitleEl.textContent = 'Kargo Rekanan Manual (ACC Resmi Admin RTPU)';
+                shipBadgeEl.textContent = 'ACC Admin RTPU (Readonly)';
                 shipBadgeEl.className = 'rounded bg-[#00877A] px-1.5 py-0.5 text-[10px] font-bold text-white';
-                shipEtaEl.innerHTML = 'Estimasi Tiba: <strong>1 &ndash; 2 Hari Kerja</strong> &bull; Nota #INV-ADJ-ONGKIR-{{ now()->format('Y') }}-092';
-                shipDescEl.textContent = 'Tarif kargo rekanan disepakati via Live Chat bersama Admin Logistik RTPU PNJ (termasuk packing kayu & BAST).';
+                shipEtaEl.innerHTML = 'Estimasi Tiba: <strong>1 &ndash; 2 Hari Kerja</strong>' + (refCode ? ' &bull; Nota ' + refCode : '');
+                shipDescEl.textContent = 'Tarif kargo rekanan telah disetujui resmi oleh Admin RTPU PNJ dan dikunci secara readonly untuk checkout B2B.';
                 if (shippingCost !== autoRate) {
                     shipOldPriceEl.textContent = formatIdr(autoRate);
                     shipOldPriceEl.classList.remove('hidden');
@@ -1553,17 +1696,150 @@
                     shipOldPriceEl.classList.add('hidden');
                 }
                 shipPriceEl.textContent = formatIdr(shippingCost);
-                shipModeLabelEl.textContent = 'Tarif Manual RTPU';
+                shipModeLabelEl.textContent = 'ACC Readonly';
             } else {
                 shipTitleEl.textContent = 'Simulasi Tarif Kurir Standar / Ekspedisi Rekanan';
-                shipBadgeEl.textContent = 'Rekomendasi';
-                shipBadgeEl.className = 'rounded bg-[#00877A] px-1.5 py-0.5 text-[10px] font-bold text-white';
+                shipBadgeEl.textContent = hasPendingNegotiation() ? 'Menunggu ACC Admin RTPU' : 'Rekomendasi';
+                shipBadgeEl.className = hasPendingNegotiation()
+                    ? 'rounded bg-amber-500 px-1.5 py-0.5 text-[10px] font-bold text-white'
+                    : 'rounded bg-[#00877A] px-1.5 py-0.5 text-[10px] font-bold text-white';
                 shipEtaEl.innerHTML = 'Estimasi Tiba: <strong>2 &ndash; 3 Hari Kerja</strong>';
-                shipDescEl.textContent = 'Sudah termasuk asuransi perlindungan instrumen presisi dan kemasan kargo kayu terstandarisasi.';
+                shipDescEl.textContent = hasPendingNegotiation()
+                    ? 'Pengajuan nego ongkir sedang ditinjau Admin RTPU. Ongkir checkout tetap menggunakan tarif standar hingga di-ACC.'
+                    : 'Sudah termasuk asuransi perlindungan instrumen presisi dan kemasan kargo kayu terstandarisasi.';
                 shipOldPriceEl.classList.add('hidden');
                 shipPriceEl.textContent = formatIdr(autoRate);
                 shipModeLabelEl.textContent = 'Tarif Otomatis';
             }
+        }
+
+        function renderNegotiationMessages() {
+            const log = document.getElementById('rs-chat-messages');
+            if (!log) return;
+            log.innerHTML = '';
+
+            const ctx = document.createElement('div');
+            ctx.className = 'rounded-lg border border-teal-200/70 bg-white p-2.5';
+            ctx.innerHTML = '<p class="text-[10px] font-bold text-[#00877A] uppercase">Konteks Produk Checkout</p>';
+            const ctxTitle = document.createElement('p');
+            ctxTitle.className = 'mt-0.5 font-semibold text-slate-800';
+            ctxTitle.textContent = productTitleLabel;
+            ctx.appendChild(ctxTitle);
+            log.appendChild(ctx);
+
+            const messages = (currentNegotiation && Array.isArray(currentNegotiation.messages))
+                ? currentNegotiation.messages
+                : [];
+
+            if (!messages.length) {
+                const intro = document.createElement('div');
+                intro.className = 'rounded-lg border border-slate-200 bg-white p-2.5 text-slate-700 shadow-2xs';
+                intro.textContent = 'Belum ada pengajuan penyesuaian ongkir untuk produk ini. Isi formulir di bawah untuk mengajukan Kargo Rekanan Manual atau Ambil Mandiri Rp 0 ke Admin RTPU.';
+                log.appendChild(intro);
+                return;
+            }
+
+            messages.forEach(function (m) {
+                const bubble = document.createElement('div');
+                if (m.type === 'shipping_adjustment') {
+                    bubble.className = 'rounded-lg border border-emerald-200 bg-emerald-50 p-2.5 text-emerald-900';
+                    const title = document.createElement('p');
+                    title.className = 'font-bold text-emerald-800';
+                    title.textContent = 'ACC Resmi Admin RTPU: ' + formatIdr(Number(m.new_cost || 0));
+                    const meta = document.createElement('p');
+                    meta.className = 'mt-0.5 text-[10px] text-emerald-700';
+                    meta.textContent = (m.ref_code || '') + (m.expedition ? ' • ' + m.expedition : '');
+                    bubble.appendChild(title);
+                    bubble.appendChild(meta);
+                    if (m.note) {
+                        const noteEl = document.createElement('p');
+                        noteEl.className = 'mt-1 text-[10.5px] text-emerald-800';
+                        noteEl.textContent = m.note;
+                        bubble.appendChild(noteEl);
+                    }
+                } else if (m.type === 'mitra') {
+                    bubble.className = 'ml-5 rounded-lg border border-[#00877A]/20 bg-[#E6F4F2] p-2.5 text-slate-800';
+                    const meta = document.createElement('p');
+                    meta.className = 'text-[9.5px] font-bold text-[#007266] mb-0.5';
+                    meta.textContent = 'Anda • ' + (m.time || '');
+                    const body = document.createElement('p');
+                    body.textContent = m.body || '';
+                    bubble.appendChild(meta);
+                    bubble.appendChild(body);
+                } else {
+                    bubble.className = 'mr-5 rounded-lg border border-slate-200 bg-white p-2.5 text-slate-700';
+                    const meta = document.createElement('p');
+                    meta.className = 'text-[9.5px] font-bold text-slate-500 mb-0.5';
+                    meta.textContent = (m.sender || 'Admin RTPU') + ' • ' + (m.time || '');
+                    const body = document.createElement('p');
+                    body.textContent = m.body || '';
+                    bubble.appendChild(meta);
+                    bubble.appendChild(body);
+                }
+                log.appendChild(bubble);
+            });
+
+            log.scrollTop = log.scrollHeight;
+        }
+
+        function syncNegotiationUi() {
+            const approved = hasApprovedNegotiation();
+            const pending = hasPendingNegotiation();
+            const checkBtns = document.querySelectorAll('.rs-btn-check-acc');
+
+            if (cardStatusPending) cardStatusPending.classList.toggle('hidden', !pending);
+            if (cardStatusApproved) cardStatusApproved.classList.toggle('hidden', !approved);
+            if (pendingBanner) pendingBanner.classList.toggle('hidden', !pending);
+
+            if (drawerInboxLink && currentNegotiation && currentNegotiation.inbox_url) {
+                drawerInboxLink.setAttribute('href', currentNegotiation.inbox_url);
+            }
+
+            checkBtns.forEach(function (btn) {
+                if (btn.closest('#rs-drawer-status-box')) {
+                    btn.classList.toggle('hidden', !pending && !approved);
+                }
+            });
+
+            if (approved) {
+                const officialCost = Number(currentNegotiation.adjusted_shipping || 0);
+                if (cardApprovedAmount) cardApprovedAmount.textContent = formatIdr(officialCost);
+                if (drawerStatusBox) drawerStatusBox.className = 'border-b border-slate-200 px-3.5 py-2.5 text-[11px] bg-emerald-50';
+                if (drawerStatusBadge) {
+                    drawerStatusBadge.className = 'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold bg-emerald-600 text-white';
+                    drawerStatusBadge.textContent = 'Disetujui Admin RTPU';
+                }
+                if (drawerStatusText) {
+                    drawerStatusText.className = 'mt-1 text-[10.5px] leading-snug text-emerald-800';
+                    drawerStatusText.textContent = 'Tarif resmi ' + formatIdr(officialCost) + ' (' + (currentNegotiation.expedition_label || 'Kargo Rekanan') + ') telah di-ACC Admin RTPU dan diterapkan secara readonly ke total tagihan checkout.';
+                }
+                if (drawerApprovedBox) drawerApprovedBox.classList.remove('hidden');
+                if (drawerApprovedInput) drawerApprovedInput.value = formatIdr(officialCost);
+            } else if (pending) {
+                if (drawerStatusBox) drawerStatusBox.className = 'border-b border-slate-200 px-3.5 py-2.5 text-[11px] bg-amber-50';
+                if (drawerStatusBadge) {
+                    drawerStatusBadge.className = 'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold bg-amber-500 text-white';
+                    drawerStatusBadge.textContent = 'Menunggu ACC Admin RTPU';
+                }
+                if (drawerStatusText) {
+                    drawerStatusText.className = 'mt-1 text-[10.5px] leading-snug text-amber-800';
+                    drawerStatusText.textContent = 'Pengajuan Anda sudah tersimpan di Pusat Pesan Admin RTPU. Ongkir checkout tidak berubah hingga Admin RTPU melakukan ACC.';
+                }
+                if (drawerApprovedBox) drawerApprovedBox.classList.add('hidden');
+            } else {
+                if (drawerStatusBox) drawerStatusBox.className = 'border-b border-slate-200 px-3.5 py-2.5 text-[11px] bg-slate-50/70';
+                if (drawerStatusBadge) {
+                    drawerStatusBadge.className = 'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold bg-slate-200 text-slate-700';
+                    drawerStatusBadge.textContent = 'Belum Ada Pengajuan';
+                }
+                if (drawerStatusText) {
+                    drawerStatusText.className = 'mt-1 text-[10.5px] leading-snug text-slate-600';
+                    drawerStatusText.textContent = 'Ajukan usulan Kargo Rekanan Manual atau Ambil Mandiri Rp 0. Ongkir checkout baru berubah setelah Admin RTPU menerbitkan ACC resmi.';
+                }
+                if (drawerApprovedBox) drawerApprovedBox.classList.add('hidden');
+            }
+
+            renderNegotiationMessages();
         }
 
         function recalcAll() {
@@ -1573,37 +1849,48 @@
             qtyInput.value = qty;
 
             const autoRate = getAutoShippingRate(qty);
-            const courier = courierInput.value;
-            const isManualMode = courier === 'kargo_rekanan' || courier === 'ambil_mandiri';
-            modeInput.value = isManualMode ? 'manual' : 'otomatis';
+            const approved = hasApprovedNegotiation();
+            let courier = 'kurir_standar';
+            let shippingCost = autoRate;
+            let refCode = '';
 
-            let shippingCost = 0;
-            if (courier === 'ambil_mandiri') {
-                shippingCost = 0;
-                shipCostInput.value = 0;
-            } else if (courier === 'kargo_rekanan') {
-                shippingCost = Math.max(0, parseFloat(shipCostInput.value) || 450000);
-            } else {
-                shippingCost = autoRate;
+            if (approved) {
+                courier = currentNegotiation.courier_option === 'ambil_mandiri' ? 'ambil_mandiri' : 'kargo_rekanan';
+                shippingCost = Math.max(0, Number(currentNegotiation.adjusted_shipping || 0));
+                refCode = currentNegotiation.ref_code || '';
+                modeInput.value = 'manual';
+                courierInput.value = courier;
                 shipCostInput.value = shippingCost;
+                negoRefInput.value = refCode;
+            } else {
+                // Selama belum ACC Admin RTPU, ongkir checkout TIDAK berubah (selalu tarif standar otomatis)
+                modeInput.value = 'otomatis';
+                courierInput.value = 'kurir_standar';
+                shipCostInput.value = autoRate;
+                negoRefInput.value = '';
             }
 
-            updateSingleShippingCard(courier, shippingCost, autoRate);
+            const isManualMode = approved;
+            updateSingleShippingCard(courier, shippingCost, autoRate, refCode);
 
             manualBanner.classList.toggle('hidden', !isManualMode);
-            if (courier === 'ambil_mandiri') {
-                manualBannerTitle.textContent = 'Opsi Ambil Mandiri di Gedung RTPU PNJ (Rp 0) Aktif';
-                manualSavingsBadge.textContent = 'GRATIS ONGKIR';
-            } else if (courier === 'kargo_rekanan') {
-                manualBannerTitle.textContent = 'Penyesuaian Tarif Kargo Rekanan bersama Admin RTPU Aktif';
-                manualSavingsBadge.textContent = 'TARIF KESEPAKATAN';
+            if (isManualMode) {
+                if (courier === 'ambil_mandiri') {
+                    manualBannerTitle.textContent = 'Opsi Ambil Mandiri di Gedung RTPU PNJ (Rp 0) Disetujui Admin RTPU';
+                    manualSavingsBadge.textContent = 'GRATIS ONGKIR (READONLY)';
+                } else {
+                    manualBannerTitle.textContent = 'Penyesuaian Tarif Kargo Disetujui (ACC) Admin RTPU';
+                    manualSavingsBadge.textContent = 'ACC ADMIN RTPU (READONLY)';
+                }
+                if (negoRefLabel) negoRefLabel.textContent = refCode || '#INV-ADJ-ONGKIR';
+                if (negoApprovedNominalLabel) negoApprovedNominalLabel.textContent = formatIdr(shippingCost);
             }
 
             modePill.textContent = courier === 'ambil_mandiri'
-                ? 'Ambil Mandiri di PNJ (Rp 0)'
-                : (courier === 'kargo_rekanan' ? 'Tarif Kargo Manual RTPU' : 'Tarif Otomatis');
-
-            negoRefInput.value = isManualMode ? '#INV-ADJ-ONGKIR-{{ now()->format('Y') }}-092' : '';
+                ? 'Ambil Mandiri PNJ — ACC Admin (Rp 0)'
+                : (courier === 'kargo_rekanan'
+                    ? 'Tarif Kargo Manual — ACC Admin'
+                    : (hasPendingNegotiation() ? 'Tarif Otomatis (Menunggu ACC)' : 'Tarif Otomatis'));
 
             const dpp = unitPrice * qty;
             const dppNet = dpp + shippingCost;
@@ -1615,8 +1902,8 @@
             document.getElementById('rs-sum-dpp').textContent = formatIdr(dpp);
             document.getElementById('rs-sum-shipping').textContent = formatIdr(shippingCost);
             document.getElementById('rs-sum-shipping-label').textContent = courier === 'ambil_mandiri'
-                ? 'Ongkos Kirim (Ambil Mandiri PNJ)'
-                : (courier === 'kargo_rekanan' ? 'Ongkos Kirim (Kargo Manual RTPU)' : 'Ongkos Kirim (Kurir Standar)');
+                ? 'Ongkos Kirim (Ambil Mandiri — ACC RTPU)'
+                : (courier === 'kargo_rekanan' ? 'Ongkos Kirim (Kargo Manual — ACC RTPU)' : 'Ongkos Kirim (Kurir Standar)');
             document.getElementById('rs-sum-ppn').textContent = '+ ' + formatIdr(ppn);
             if (isServiceOrLab) {
                 document.getElementById('rs-sum-pph23').textContent = '− ' + formatIdr(pph23);
@@ -1630,25 +1917,12 @@
             document.getElementById('mc-pic').textContent = document.getElementById('rs-pic-name').value;
             document.getElementById('mc-address').textContent = document.getElementById('rs-shipping-address').value;
             document.getElementById('mc-courier').textContent = courier === 'ambil_mandiri'
-                ? 'Ambil Mandiri di PNJ (Rp 0)'
+                ? 'Ambil Mandiri di PNJ (Rp 0 — ACC Admin RTPU)'
                 : (courier === 'kargo_rekanan'
-                    ? 'Kargo Rekanan Manual (' + formatIdr(shippingCost) + ')'
+                    ? 'Kargo Rekanan Manual (' + formatIdr(shippingCost) + ' — ACC Admin RTPU)'
                     : 'Simulasi Tarif Kurir Standar / Ekspedisi Rekanan');
 
             syncPaymentCardStyles();
-        }
-
-        function selectCourier(courier, customCost) {
-            courierInput.value = courier;
-            if (courier === 'kargo_rekanan') {
-                const cost = typeof customCost === 'number'
-                    ? customCost
-                    : (parseFloat(document.getElementById('rs-custom-nego-input').value) || 450000);
-                shipCostInput.value = cost;
-            } else if (courier === 'ambil_mandiri') {
-                shipCostInput.value = 0;
-            }
-            recalcAll();
         }
 
         document.querySelectorAll('input[name="payment_method"]').forEach(function (radio) {
@@ -1678,9 +1952,23 @@
             addrEl.focus();
         });
 
-        // Live Chat Negotiation Drawer
+        // Widget Pengajuan Penyesuaian Tarif ke Admin RTPU (POST/AJAX & Cek Status ACC)
         function openChat() { chatDrawer.classList.remove('hidden'); }
         function closeChat() { chatDrawer.classList.add('hidden'); }
+
+        function showNegoFeedback(text, tone) {
+            if (!negoFeedbackEl) return;
+            negoFeedbackEl.classList.remove('hidden', 'bg-emerald-50', 'text-emerald-800', 'border-emerald-200', 'bg-amber-50', 'text-amber-800', 'border-amber-200', 'bg-rose-50', 'text-rose-700', 'border-rose-200', 'border');
+            negoFeedbackEl.classList.add('border');
+            if (tone === 'success') {
+                negoFeedbackEl.classList.add('bg-emerald-50', 'text-emerald-800', 'border-emerald-200');
+            } else if (tone === 'error') {
+                negoFeedbackEl.classList.add('bg-rose-50', 'text-rose-700', 'border-rose-200');
+            } else {
+                negoFeedbackEl.classList.add('bg-amber-50', 'text-amber-800', 'border-amber-200');
+            }
+            negoFeedbackEl.textContent = text;
+        }
 
         const openChatCardBtn = document.getElementById('rs-open-chat-card-btn');
         if (openChatCardBtn) openChatCardBtn.addEventListener('click', openChat);
@@ -1688,44 +1976,176 @@
         const openChatFromBanner = document.getElementById('rs-open-chat-from-banner');
         if (openChatFromBanner) openChatFromBanner.addEventListener('click', openChat);
 
+        const openChatFromPending = document.getElementById('rs-open-chat-from-pending');
+        if (openChatFromPending) openChatFromPending.addEventListener('click', openChat);
+
         const closeChatBtn = document.getElementById('rs-close-chat-btn');
         if (closeChatBtn) closeChatBtn.addEventListener('click', closeChat);
 
-        function applyNegotiatedCost(cost, courier) {
-            if (courier === 'kurir_standar') {
-                selectCourier('kurir_standar');
-            } else {
-                document.getElementById('rs-custom-nego-input').value = cost;
-                selectCourier(courier, cost);
-            }
+        // Toggle input nominal pada widget: Ambil Mandiri otomatis Rp 0 (readonly)
+        const negoOptionRadios = document.querySelectorAll('.rs-nego-option-radio');
+        const negoCostInput = document.getElementById('rs-nego-proposed-cost');
+        const negoSelfPickupHint = document.getElementById('rs-nego-selfpickup-hint');
+        let lastProposedKargoCost = Number(negoCostInput ? negoCostInput.value : 150000) || 150000;
 
-            const log = document.getElementById('rs-chat-messages');
-            const msg = document.createElement('div');
-            msg.className = 'rounded-lg bg-[#00877A] p-2.5 text-white ml-6';
-            if (courier === 'kurir_standar') {
-                msg.textContent = 'Opsi pengiriman dikembalikan ke Simulasi Tarif Kurir Standar / Ekspedisi Rekanan (Tarif Otomatis).';
-            } else if (courier === 'ambil_mandiri') {
-                msg.textContent = 'Opsi Ambil Mandiri di Gedung RTPU PNJ Depok (Rp 0) telah diterapkan pada checkout B2B.';
-            } else {
-                msg.textContent = 'Tarif Kargo Rekanan Manual (' + formatIdr(cost) + ') telah diterapkan ke kolom ekspedisi & rincian checkout B2B.';
+        function syncNegoFormOption() {
+            const checked = document.querySelector('.rs-nego-option-radio:checked');
+            const isMandiri = checked && checked.value === 'ambil_mandiri';
+            if (negoCostInput) {
+                if (isMandiri) {
+                    const cur = Number(negoCostInput.value || 0);
+                    if (cur > 0) lastProposedKargoCost = cur;
+                    negoCostInput.value = 0;
+                    negoCostInput.readOnly = true;
+                    negoCostInput.classList.add('cursor-not-allowed', 'text-slate-500');
+                } else {
+                    negoCostInput.readOnly = false;
+                    if (Number(negoCostInput.value || 0) === 0 && lastProposedKargoCost > 0) {
+                        negoCostInput.value = lastProposedKargoCost;
+                    }
+                    negoCostInput.classList.remove('cursor-not-allowed', 'text-slate-500');
+                }
             }
-            log.appendChild(msg);
-            log.scrollTop = log.scrollHeight;
+            if (negoSelfPickupHint) {
+                negoSelfPickupHint.classList.toggle('hidden', !isMandiri);
+            }
         }
 
-        document.querySelectorAll('.rs-nego-chip').forEach(function (chip) {
-            chip.addEventListener('click', function () {
-                const courier = this.dataset.negoCourier || 'kargo_rekanan';
-                const rawCost = this.dataset.negoCost;
-                const cost = rawCost === 'auto' ? getAutoShippingRate(parseInt(qtyInput.value, 10) || 1) : (parseInt(rawCost, 10) || 0);
-                applyNegotiatedCost(cost, courier);
+        negoOptionRadios.forEach(function (r) {
+            r.addEventListener('change', syncNegoFormOption);
+        });
+        syncNegoFormOption();
+
+        // Form Submit AJAX: Ajukan Penyesuaian Tarif ke Admin RTPU (dengan isSubmitting guard + client_msg_id)
+        const negoForm = document.getElementById('rs-nego-request-form');
+        const negoSubmitBtn = document.getElementById('rs-nego-submit-btn');
+        const negoSubmitLabel = document.getElementById('rs-nego-submit-label');
+        const negoClientIdInput = document.getElementById('rs-nego-client-msg-id');
+        let isSubmittingNego = false;
+
+        if (negoClientIdInput) {
+            negoClientIdInput.value = generateClientMsgId('rs-nego');
+        }
+
+        if (negoForm) {
+            negoForm.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter' && isSubmittingNego) {
+                    e.preventDefault();
+                    e.stopImmediatePropagation();
+                }
+            });
+
+            negoForm.addEventListener('submit', async function (e) {
+                e.preventDefault();
+                if (isSubmittingNego) return;
+
+                const checked = document.querySelector('.rs-nego-option-radio:checked');
+                const courierOption = checked ? checked.value : 'kargo_rekanan';
+                const proposedCost = courierOption === 'ambil_mandiri'
+                    ? 0
+                    : Math.max(0, Number(negoCostInput ? negoCostInput.value : 0));
+                const notes = (document.getElementById('rs-nego-notes')?.value || '').trim();
+                const destination = (document.getElementById('rs-shipping-address')?.value || '').trim();
+                const qty = parseInt(qtyInput.value, 10) || 1;
+                const clientMsgId = (negoClientIdInput && negoClientIdInput.value) || generateClientMsgId('rs-nego');
+
+                isSubmittingNego = true;
+                if (negoSubmitBtn) negoSubmitBtn.disabled = true;
+                if (negoSubmitLabel) negoSubmitLabel.textContent = 'Mengirim...';
+
+                try {
+                    const res = await fetch(negoSubmitUrl, {
+                        method: 'POST',
+                        headers: {
+                            'Accept': 'application/json',
+                            'Content-Type': 'application/json',
+                            'X-CSRF-TOKEN': document.querySelector('meta[name="csrf-token"]').content,
+                        },
+                        body: JSON.stringify({
+                            courier_option: courierOption,
+                            proposed_cost: proposedCost,
+                            notes: notes,
+                            quantity: qty,
+                            destination: destination,
+                            client_msg_id: clientMsgId,
+                        }),
+                    });
+
+                    const payload = await res.json();
+                    if (!res.ok) {
+                        showNegoFeedback(payload.message || 'Gagal mengirim pengajuan penyesuaian ongkir.', 'error');
+                        return;
+                    }
+
+                    currentNegotiation = payload.negotiation || null;
+                    if (document.getElementById('rs-nego-notes')) {
+                        document.getElementById('rs-nego-notes').value = '';
+                    }
+                    syncNegotiationUi();
+                    recalcAll();
+                    showNegoFeedback(payload.message || 'Pengajuan berhasil dikirim ke Admin RTPU (Menunggu ACC).', 'warning');
+                } catch (err) {
+                    showNegoFeedback('Terjadi kendala jaringan saat mengirim pengajuan ke Admin RTPU.', 'error');
+                } finally {
+                    isSubmittingNego = false;
+                    if (negoSubmitBtn) negoSubmitBtn.disabled = false;
+                    if (negoSubmitLabel) negoSubmitLabel.textContent = 'Ajukan Penyesuaian Tarif ke Admin RTPU';
+                    if (negoClientIdInput) negoClientIdInput.value = generateClientMsgId('rs-nego');
+                }
+            });
+        }
+
+        // Cek Status ACC dari Admin RTPU (AJAX GET)
+        let isCheckingAcc = false;
+        async function checkApprovalStatus(triggerBtn) {
+            if (isCheckingAcc) return;
+            isCheckingAcc = true;
+            const prevText = triggerBtn ? triggerBtn.textContent : '';
+            document.querySelectorAll('.rs-btn-check-acc').forEach(function (b) {
+                b.disabled = true;
+            });
+            if (triggerBtn) triggerBtn.textContent = 'Mengecek...';
+
+            try {
+                const res = await fetch(negoStatusUrl, {
+                    method: 'GET',
+                    headers: { 'Accept': 'application/json' },
+                    cache: 'no-store',
+                });
+                const payload = await res.json();
+                if (!res.ok) {
+                    showNegoFeedback(payload.message || 'Gagal memeriksa status ACC Admin RTPU.', 'error');
+                    return;
+                }
+
+                currentNegotiation = payload.negotiation || null;
+                syncNegotiationUi();
+                recalcAll();
+
+                if (payload.approval_status === 'approved') {
+                    showNegoFeedback(payload.message || 'Tarif resmi telah disetujui (ACC) oleh Admin RTPU dan diterapkan ke total tagihan.', 'success');
+                } else {
+                    showNegoFeedback(payload.message || 'Masih Menunggu ACC Admin RTPU. Ongkir checkout belum berubah.', 'warning');
+                    openChat();
+                }
+            } catch (err) {
+                showNegoFeedback('Gagal terhubung ke server saat mengecek status ACC.', 'error');
+            } finally {
+                isCheckingAcc = false;
+                document.querySelectorAll('.rs-btn-check-acc').forEach(function (b) {
+                    b.disabled = false;
+                });
+                if (triggerBtn && prevText) triggerBtn.textContent = prevText;
+            }
+        }
+
+        document.querySelectorAll('.rs-btn-check-acc').forEach(function (btn) {
+            btn.addEventListener('click', function () {
+                checkApprovalStatus(this);
             });
         });
 
-        document.getElementById('rs-apply-custom-nego').addEventListener('click', function () {
-            const val = Math.max(0, parseInt(document.getElementById('rs-custom-nego-input').value, 10) || 0);
-            applyNegotiatedCost(val, val === 0 ? 'ambil_mandiri' : 'kargo_rekanan');
-        });
+        syncNegotiationUi();
 
         // Deterministic Crisp SVG QRIS Generator (29x29 modules + Finder, Timing, Alignment & PNJ center mark)
         function renderQrisSvg(seedText) {

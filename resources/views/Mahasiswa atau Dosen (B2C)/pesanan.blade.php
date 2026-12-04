@@ -80,7 +80,10 @@
                     $invoice = $order->invoice;
                     $firstItem = $order->items->first();
                     $product = $firstItem?->product;
-                    $statusBadge = \App\Http\Controllers\MahasiswaB2CController::statusMeta($order->status);
+                    $isLab = $order->order_type === 'lab_reservation';
+                    $isCourier = \App\Http\Controllers\MahasiswaB2CController::isCourierDelivery($order);
+                    $trackingNo = $isCourier ? \App\Http\Controllers\MahasiswaB2CController::trackingNumber($order) : null;
+                    $statusBadge = \App\Http\Controllers\MahasiswaB2CController::statusMeta($order->status, $order);
                     $rejectionNote = null;
                     if ($order->status === 'dibatalkan' && $order->notes && str_contains($order->notes, 'DITOLAK ADMIN RTPU:')) {
                         $parts = explode('DITOLAK ADMIN RTPU:', $order->notes);
@@ -123,14 +126,36 @@
                         </div>
                     @elseif ($order->status === 'siap_diambil')
                         <div class="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-teal-200 bg-teal-50/70 px-3 py-2 text-[11px] font-medium text-[#006E63]">
-                            <span class="inline-flex items-center gap-1.5">
-                                <svg width="14" height="14" class="shrink-0 text-[#00877A]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-                                    <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" />
-                                    <path d="m3.3 7 8.7 5 8.7-5M12 22V12" />
-                                </svg>
-                                <span><strong>Siap Diambil:</strong> Pesanan Anda telah selesai diproses unit RTPU dan siap diambil/digunakan.</span>
-                            </span>
-                            <span class="rounded bg-white px-2 py-0.5 text-[10px] font-bold text-[#00877A]">Update Admin RTPU</span>
+                            @if ($isCourier)
+                                <span class="inline-flex items-center gap-1.5">
+                                    <svg width="14" height="14" class="shrink-0 text-[#00877A]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M10 17h4V5H2v12h3" />
+                                        <path d="M20 17h2v-3.34a4 4 0 0 0-1.17-2.83L19 9h-5v8h1" />
+                                        <circle cx="7.5" cy="17.5" r="2.5" />
+                                        <circle cx="17.5" cy="17.5" r="2.5" />
+                                    </svg>
+                                    <span><strong>Dalam Pengiriman (JNE):</strong> Paket telah diserahkan ke kurir JNE Reguler (Resi: <strong class="font-mono tabular-nums">{{ $trackingNo }}</strong>). Estimasi tiba 1&ndash;2 hari kerja.</span>
+                                </span>
+                                <span class="rounded bg-white px-2 py-0.5 text-[10px] font-bold text-[#00877A]">JNE Reguler</span>
+                            @elseif ($isLab)
+                                <span class="inline-flex items-center gap-1.5">
+                                    <svg width="14" height="14" class="shrink-0 text-[#00877A]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                        <rect x="3" y="3" width="18" height="14" rx="2" />
+                                        <path d="M7 21h10M12 17v4" />
+                                    </svg>
+                                    <span><strong>Siap Digunakan:</strong> Jadwal fasilitas laboratorium Anda telah siap. Tunjukkan QR Pass &amp; KTM kepada laboran.</span>
+                                </span>
+                                <span class="rounded bg-white px-2 py-0.5 text-[10px] font-bold text-[#00877A]">Update Admin RTPU</span>
+                            @else
+                                <span class="inline-flex items-center gap-1.5">
+                                    <svg width="14" height="14" class="shrink-0 text-[#00877A]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z" />
+                                        <path d="m3.3 7 8.7 5 8.7-5M12 22V12" />
+                                    </svg>
+                                    <span><strong>Siap Diambil:</strong> Pesanan Anda siap diambil di loket Gedung AA Lt. 2 Unit RTPU dengan menunjukkan kode pesanan &amp; KTM.</span>
+                                </span>
+                                <span class="rounded bg-white px-2 py-0.5 text-[10px] font-bold text-[#00877A]">Update Admin RTPU</span>
+                            @endif
                         </div>
                     @elseif ($order->status === 'selesai')
                         <div class="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-[11px] font-medium text-emerald-800">
@@ -226,6 +251,8 @@
                             };
                             $primaryActionLabel = match (true) {
                                 $order->status === 'siap_diambil' && $order->order_type === 'pre_order' => 'Konfirmasi & Lacak',
+                                $order->status === 'siap_diambil' && $isCourier => 'Lacak Pengiriman JNE',
+                                $order->status === 'siap_diambil' && $isLab => 'Lihat QR Pass Lab',
                                 $order->status === 'siap_diambil' => 'Lihat Info Pengambilan',
                                 $order->status === 'selesai' => 'Lihat E-Nota & Rincian',
                                 $order->order_type === 'lab_reservation' => 'Lacak & QR Pass',

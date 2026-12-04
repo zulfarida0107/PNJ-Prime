@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Models\MitraEksternal;
+use App\Models\PortalUser;
 use App\Models\User;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -18,6 +19,8 @@ use Throwable;
 
 class AuthController extends Controller
 {
+    protected const MITRA_RESET_SESSION_KEY = 'mitra_password_reset';
+
     /**
      * Halaman Login Utama (00a).
      */
@@ -52,6 +55,245 @@ class AuthController extends Controller
         }
 
         return view('auth.login-mitra');
+    }
+
+    /**
+     * Halaman Lupa Password Mitra Industri B2B (Alur 2 Langkah Berbasis Session).
+     */
+    public function showForgotPasswordMitra(Request $request): View|RedirectResponse
+    {
+        if (Auth::check()) {
+            return $this->redirectByRole(Auth::user());
+        }
+
+        $resetState = $request->session()->get(self::MITRA_RESET_SESSION_KEY);
+        $expiredNotice = null;
+
+        if (is_array($resetState)) {
+            $expiresAt = (int) ($resetState['expires_at'] ?? 0);
+            if ($expiresAt <= now()->timestamp) {
+                $request->session()->forget(self::MITRA_RESET_SESSION_KEY);
+                $resetState = null;
+                $expiredNotice = 'Kode verifikasi telah kedaluwarsa (melebihi 10 menit). Silakan lakukan verifikasi identitas kembali.';
+            } else {
+                $resetState['remaining_seconds'] = max(0, $expiresAt - now()->timestamp);
+            }
+        } else {
+            $resetState = null;
+        }
+
+        return view('auth.forgot-password-mitra', [
+            'resetState' => $resetState,
+            'expiredNotice' => $expiredNotice,
+        ]);
+    }
+
+    /**
+     * Langkah 1 Lupa Password Mitra: Verifikasi Email Kemitraan + NPWP Badan Usaha,
+     * lalu hasilkan kode verifikasi 6 digit di session (berlaku 10 menit).
+     */
+    public function verifyForgotPasswordMitra(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'email' => ['required', 'email', 'max:150'],
+            'npwp' => ['required', 'string', 'max:30'],
+        ], [
+            'email.required' => 'Email kemitraan wajib diisi.',
+            'email.email' => 'Format email kemitraan tidak valid.',
+            'npwp.required' => 'NPWP badan usaha wajib diisi.',
+        ]);
+
+        $email = mb_strtolower(trim($validated['email']));
+        $normalizedNpwp = preg_replace('/\D+/', '', $validated['npwp']) ?? '';
+
+        if (strlen($normalizedNpwp) < 15 || strlen($normalizedNpwp) > 16) {
+            return back()
+                ->withErrors(['npwp' => 'NPWP badan usaha harus terdiri dari 15 hingga 16 digit angka.'])
+                ->onlyInput('email', 'npwp');
+        }
+
+        $authUser = User::query()
+            ->with('mitraEksternal')
+            ->whereRaw('LOWER(email) = ?', [$email])
+            ->first();
+
+        $portalUser = Schema::hasTable('users')
+            ? PortalUser::query()->whereRaw('LOWER(email) = ?', [$email])->first()
+            : null;
+
+        $isMitraAuth = $authUser !== null && $authUser->role === 'mitra';
+        $isMitraPortal = $portalUser !== null && $portalUser->role === 'mitra';
+
+        if (! $isMitraAuth && ! $isMitraPortal) {
+            return back()
+                ->withErrors(['email' => 'Email kemitraan atau NPWP badan usaha tidak cocok dengan akun Mitra B2B yang terdaftar.'])
+                ->onlyInput('email', 'npwp');
+        }
+
+        if ($authUser && $authUser->status_akun === 'nonaktif') {
+            return back()
+                ->with('error', 'Akun Mitra Anda saat ini tidak aktif. Silakan hubungi Desk Layanan Mitra UPA-RTPU PNJ.')
+                ->onlyInput('email', 'npwp');
+        }
+
+        $candidateNpwps = array_values(array_filter([
+            preg_replace('/\D+/', '', (string) ($authUser?->mitraEksternal?->npwp_perusahaan ?? '')),
+            preg_replace('/\D+/', '', (string) ($portalUser?->npwp ?? '')),
+        ], fn ($val) => $val !== ''));
+
+        $npwpMatched = false;
+        foreach ($candidateNpwps as $storedNpwp) {
+            if (hash_equals($storedNpwp, $normalizedNpwp)) {
+                $npwpMatched = true;
+                break;
+            }
+        }
+
+        if (! $npwpMatched) {
+            return back()
+                ->withErrors(['npwp' => 'Email kemitraan atau NPWP badan usaha tidak cocok dengan akun Mitra B2B yang terdaftar.'])
+                ->onlyInput('email', 'npwp');
+        }
+
+        $verificationCode = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+        $canonicalEmail = $authUser?->email ?: $portalUser->email;
+        $companyName = $authUser?->mitraEksternal?->nama_perusahaan
+            ?: ($portalUser?->company_name
+                ?: ($authUser?->nama_lengkap ?: ($portalUser?->name ?: 'Mitra Industri B2B')));
+        $maskedNpwp = substr($normalizedNpwp, 0, 4)
+            . str_repeat('•', max(0, strlen($normalizedNpwp) - 8))
+            . substr($normalizedNpwp, -4);
+
+        $request->session()->put(self::MITRA_RESET_SESSION_KEY, [
+            'email' => $canonicalEmail,
+            'company_name' => $companyName,
+            'npwp_masked' => $maskedNpwp,
+            'code_hash' => Hash::make($verificationCode),
+            'demo_code' => $verificationCode,
+            'expires_at' => now()->addMinutes(10)->timestamp,
+            'issued_at' => now()->format('d M Y, H:i') . ' WIB',
+            'attempts' => 0,
+        ]);
+
+        return redirect()
+            ->route('password.mitra.request')
+            ->with('success', 'Identitas perusahaan terverifikasi. Gunakan kode 6 digit pada simulasi notifikasi email lokal di bawah ini.');
+    }
+
+    /**
+     * Langkah 2 Lupa Password Mitra: Validasi kode 6 digit dan simpan password baru ter-hash.
+     */
+    public function resetPasswordMitra(Request $request): RedirectResponse
+    {
+        $resetState = $request->session()->get(self::MITRA_RESET_SESSION_KEY);
+
+        if (! is_array($resetState) || empty($resetState['email']) || empty($resetState['code_hash'])) {
+            return redirect()
+                ->route('password.mitra.request')
+                ->with('error', 'Sesi verifikasi pemulihan password tidak ditemukan. Silakan verifikasi identitas Anda terlebih dahulu.');
+        }
+
+        if ((int) ($resetState['expires_at'] ?? 0) <= now()->timestamp) {
+            $request->session()->forget(self::MITRA_RESET_SESSION_KEY);
+
+            return redirect()
+                ->route('password.mitra.request')
+                ->with('error', 'Kode verifikasi telah kedaluwarsa (melebihi 10 menit). Silakan verifikasi identitas kembali.');
+        }
+
+        $validated = $request->validate([
+            'code' => ['required', 'digits:6'],
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
+        ], [
+            'code.required' => 'Kode verifikasi 6 digit wajib diisi.',
+            'code.digits' => 'Kode verifikasi harus terdiri dari tepat 6 digit angka.',
+            'password.required' => 'Password baru wajib diisi.',
+            'password.min' => 'Password baru minimal 8 karakter.',
+            'password.confirmed' => 'Konfirmasi password baru tidak cocok.',
+        ]);
+
+        if (! Hash::check($validated['code'], (string) $resetState['code_hash'])) {
+            $attempts = ((int) ($resetState['attempts'] ?? 0)) + 1;
+
+            if ($attempts >= 5) {
+                $request->session()->forget(self::MITRA_RESET_SESSION_KEY);
+
+                return redirect()
+                    ->route('password.mitra.request')
+                    ->with('error', 'Terlalu banyak percobaan kode verifikasi yang salah. Silakan verifikasi ulang identitas Anda.');
+            }
+
+            $resetState['attempts'] = $attempts;
+            $request->session()->put(self::MITRA_RESET_SESSION_KEY, $resetState);
+
+            return back()
+                ->withErrors(['code' => 'Kode verifikasi 6 digit tidak sesuai. Silakan periksa kembali kode pada simulasi email lokal.']);
+        }
+
+        $hashedPassword = Hash::make($validated['password']);
+        $targetEmail = mb_strtolower(trim((string) $resetState['email']));
+        $updatedRows = 0;
+
+        DB::transaction(function () use ($targetEmail, $hashedPassword, &$updatedRows) {
+            if (Schema::hasTable('user') && Schema::hasColumn('user', 'password')) {
+                $payload = ['password' => $hashedPassword];
+                if (Schema::hasColumn('user', 'updated_at')) {
+                    $payload['updated_at'] = now();
+                }
+                $updatedRows += DB::table('user')
+                    ->whereRaw('LOWER(email) = ?', [$targetEmail])
+                    ->where('role', 'mitra')
+                    ->update($payload);
+            }
+
+            if (Schema::hasTable('users') && Schema::hasColumn('users', 'password')) {
+                $payload = ['password' => $hashedPassword];
+                if (Schema::hasColumn('users', 'updated_at')) {
+                    $payload['updated_at'] = now();
+                }
+                $updatedRows += DB::table('users')
+                    ->whereRaw('LOWER(email) = ?', [$targetEmail])
+                    ->where('role', 'mitra')
+                    ->update($payload);
+            }
+
+            if (Schema::hasTable('portal_users') && Schema::hasColumn('portal_users', 'password')) {
+                $payload = ['password' => $hashedPassword];
+                if (Schema::hasColumn('portal_users', 'updated_at')) {
+                    $payload['updated_at'] = now();
+                }
+                $updatedRows += DB::table('portal_users')
+                    ->whereRaw('LOWER(email) = ?', [$targetEmail])
+                    ->update($payload);
+            }
+        });
+
+        if ($updatedRows === 0) {
+            $request->session()->forget(self::MITRA_RESET_SESSION_KEY);
+
+            return redirect()
+                ->route('password.mitra.request')
+                ->with('error', 'Akun Mitra B2B tidak ditemukan saat menyimpan password baru. Silakan ulangi proses verifikasi.');
+        }
+
+        $request->session()->forget(self::MITRA_RESET_SESSION_KEY);
+        $request->session()->regenerateToken();
+
+        return redirect()
+            ->route('login.mitra')
+            ->with('success', 'Password akun Mitra B2B berhasil diperbarui. Silakan masuk menggunakan password baru Anda.');
+    }
+
+    /**
+     * Batalkan sesi pemulihan password Mitra dan kembali ke Langkah 1.
+     */
+    public function cancelForgotPasswordMitra(Request $request): RedirectResponse
+    {
+        $request->session()->forget(self::MITRA_RESET_SESSION_KEY);
+
+        return redirect()
+            ->route('password.mitra.request')
+            ->with('info', 'Sesi verifikasi sebelumnya dibatalkan. Silakan masukkan kembali Email Kemitraan dan NPWP Anda.');
     }
 
     /**

@@ -7,77 +7,184 @@
 <style>
     @page {
         size: A4 portrait;
-        margin: 10mm 12mm;
+        margin: 7mm 9mm;
     }
     @media print {
         body {
-            font-size: 10.5px !important;
-            line-height: 1.35 !important;
+            font-size: 9.5px !important;
+            line-height: 1.25 !important;
         }
         .b2c-enota-wrap {
             display: flex !important;
             flex-direction: column !important;
-            gap: 8px !important;
+            gap: 5px !important;
         }
         .b2c-enota-wrap > * {
             margin-top: 0 !important;
         }
         .b2c-enota-kop {
-            padding-bottom: 6px !important;
-            margin-bottom: 2px !important;
+            padding-bottom: 5px !important;
+            margin-bottom: 0 !important;
+            border-bottom-width: 1.5px !important;
         }
-        .b2c-enota-title h1 {
-            font-size: 14px !important;
+        .b2c-enota-kop .h-12.w-12 {
+            width: 36px !important;
+            height: 36px !important;
+        }
+        .b2c-enota-kop h2 {
+            font-size: 12.5px !important;
+            line-height: 1.15 !important;
+        }
+        .b2c-enota-kop p {
+            font-size: 8.5px !important;
             line-height: 1.2 !important;
         }
+        .b2c-enota-title h1 {
+            font-size: 12px !important;
+            line-height: 1.15 !important;
+        }
         .b2c-enota-title p {
-            font-size: 9.5px !important;
+            font-size: 8.5px !important;
+            line-height: 1.2 !important;
+            margin-top: 1px !important;
         }
         .b2c-enota-banner {
-            padding: 8px 12px !important;
-            gap: 8px !important;
+            padding: 6px 10px !important;
+            gap: 6px !important;
+        }
+        .b2c-enota-banner .gap-6 {
+            gap: 12px !important;
+        }
+        .b2c-enota-banner .pl-6 {
+            padding-left: 10px !important;
+        }
+        .b2c-enota-banner .text-base {
+            font-size: 12px !important;
+            line-height: 1.2 !important;
         }
         .b2c-enota-grid {
             display: grid !important;
-            grid-template-columns: 1.52fr 1fr !important;
-            gap: 10px !important;
+            grid-template-columns: 1.55fr 1fr !important;
+            gap: 8px !important;
             align-items: start !important;
         }
         .b2c-enota-col-left,
         .b2c-enota-col-right {
             display: flex !important;
             flex-direction: column !important;
-            gap: 8px !important;
+            gap: 6px !important;
         }
         .b2c-enota-col-left > *,
         .b2c-enota-col-right > * {
             margin-top: 0 !important;
         }
         .b2c-enota-card {
-            padding: 10px 12px !important;
+            padding: 7px 10px !important;
         }
         .b2c-enota-card h2 {
-            font-size: 11.5px !important;
+            font-size: 10.5px !important;
+            line-height: 1.2 !important;
         }
         .b2c-enota-card h3 {
-            font-size: 12px !important;
+            font-size: 11px !important;
+            line-height: 1.2 !important;
+            margin-top: 2px !important;
+        }
+        .b2c-enota-card .h-8.w-8 {
+            width: 22px !important;
+            height: 22px !important;
+        }
+        .b2c-enota-card .h-8.w-8 svg {
+            width: 12px !important;
+            height: 12px !important;
+        }
+        .b2c-enota-card .pb-3 {
+            padding-bottom: 4px !important;
+        }
+        .b2c-enota-card .pt-3 {
+            padding-top: 4px !important;
+        }
+        .b2c-enota-card .mt-4,
+        .b2c-enota-card .mt-3\.5,
+        .b2c-enota-card .mt-3 {
+            margin-top: 5px !important;
+        }
+        .b2c-enota-card .p-3\.5,
+        .b2c-enota-card .p-3,
+        .b2c-enota-card .p-2\.5 {
+            padding: 5px 7px !important;
+        }
+        .b2c-enota-card .gap-4,
+        .b2c-enota-card .gap-3 {
+            gap: 6px !important;
+        }
+        .b2c-enota-card .space-y-2 > * + * {
+            margin-top: 3px !important;
+        }
+        .b2c-enota-item-row {
+            flex-direction: row !important;
+            gap: 8px !important;
+        }
+        .b2c-enota-ops-grid,
+        .b2c-enota-contact-grid,
+        .b2c-enota-qr-grid {
+            display: grid !important;
+            grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+            gap: 5px 8px !important;
         }
         .b2c-enota-thumb {
-            width: 56px !important;
-            height: 56px !important;
+            width: 44px !important;
+            height: 44px !important;
         }
-        #inline-qrpass-card .p-5 {
-            padding: 10px 12px !important;
+        .b2c-enota-desc {
+            font-size: 9px !important;
+            line-height: 1.22 !important;
+            margin-top: 2px !important;
+            display: -webkit-box !important;
+            -webkit-line-clamp: 2 !important;
+            -webkit-box-orient: vertical !important;
+            overflow: hidden !important;
+        }
+        .b2c-enota-notes {
+            font-size: 9px !important;
+            line-height: 1.22 !important;
+            padding: 4px 7px !important;
+            margin-top: 5px !important;
+            display: -webkit-box !important;
+            -webkit-line-clamp: 3 !important;
+            -webkit-box-orient: vertical !important;
+            overflow: hidden !important;
         }
         #inline-qrpass-card .bg-\[\#00877A\] {
-            padding: 7px 12px !important;
+            padding: 5px 10px !important;
+        }
+        #inline-qrpass-card .p-5 {
+            padding: 7px 10px !important;
+        }
+        #inline-qrpass-card .p-3 {
+            padding: 5px !important;
+        }
+        #inline-qrpass-card .p-2\.5 {
+            padding: 4px 6px !important;
+        }
+        #inline-qrpass-card .mt-3\.5,
+        #inline-qrpass-card .mt-2\.5 {
+            margin-top: 4px !important;
+        }
+        #inline-qrpass-card .space-y-3 > * + * {
+            margin-top: 4px !important;
+        }
+        .b2c-enota-qr-row {
+            flex-direction: row !important;
+            align-items: flex-start !important;
+            gap: 10px !important;
         }
         #inline-qrpass-svg {
-            width: 104px !important;
-            height: 104px !important;
+            width: 84px !important;
+            height: 84px !important;
         }
         .b2c-enota-total {
-            font-size: 17px !important;
+            font-size: 15px !important;
             line-height: 1.15 !important;
         }
     }
@@ -89,12 +196,14 @@
     $invoice = $order->invoice;
     $firstItem = $order->items->first();
     $product = $firstItem?->product;
-    $statusMeta = \App\Http\Controllers\MahasiswaB2CController::statusMeta($order->status);
+    $isLab = $order->order_type === 'lab_reservation';
+    $isCourier = $isCourierDelivery ?? \App\Http\Controllers\MahasiswaB2CController::isCourierDelivery($order);
+    $trackingNo = $trackingNumber ?? ($isCourier ? \App\Http\Controllers\MahasiswaB2CController::trackingNumber($order) : null);
+    $statusMeta = \App\Http\Controllers\MahasiswaB2CController::statusMeta($order->status, $order);
     $isCancelled = $order->status === 'dibatalkan';
     $isReady = $order->status === 'siap_diambil';
     $isCompleted = $order->status === 'selesai';
     $isPaid = ! $isCancelled && $invoice && $invoice->payment_status === 'paid';
-    $isLab = $order->order_type === 'lab_reservation';
     $passCode = $invoice?->qr_pass_code ?: ('PASS-LAB-' . now()->format('Y') . '-' . str_pad((string) $order->id, 4, '0', STR_PAD_LEFT));
     $vaRaw = $invoice?->va_number ?: '887702107411032';
     $vaFormatted = trim(chunk_split($vaRaw, 4, ' '));
@@ -108,7 +217,14 @@
         1 => ['title' => 'Pesanan & Verifikasi', 'sub' => $currentStep === 1 ? 'Ditinjau Admin RTPU' : $order->created_at->translatedFormat('d M Y, H:i')],
         2 => ['title' => 'Pembayaran 100%', 'sub' => $currentStep < 2 ? 'Menunggu Invoice' : ($currentStep === 2 ? 'Menunggu Pelunasan' : 'Lunas Terverifikasi')],
         3 => ['title' => 'Diproses Unit RTPU', 'sub' => $currentStep < 3 ? 'Menunggu Pelunasan' : ($currentStep === 3 ? 'Sedang Disiapkan' : 'Selesai Diproses')],
-        4 => ['title' => $isLab ? 'Siap Digunakan' : 'Siap Diambil', 'sub' => $currentStep < 4 ? 'Tahap Penyiapan' : ($currentStep === 4 ? 'Siap di Loket / Lab' : 'Telah Diambil')],
+        4 => [
+            'title' => $isLab ? 'Siap Digunakan' : ($isCourier ? 'Dalam Pengiriman (JNE)' : 'Siap Diambil'),
+            'sub' => $isCourier
+                ? ($currentStep < 4 ? 'Tahap Penyiapan' : ($currentStep === 4 ? 'Diserahkan ke Kurir JNE' : 'Terkirim ke Alamat'))
+                : ($isLab
+                    ? ($currentStep < 4 ? 'Tahap Penyiapan' : ($currentStep === 4 ? 'Siap di Lab' : 'Telah Digunakan'))
+                    : ($currentStep < 4 ? 'Tahap Penyiapan' : ($currentStep === 4 ? 'Siap di Loket RTPU' : 'Telah Diambil'))),
+        ],
         5 => ['title' => 'Selesai', 'sub' => $isCompleted ? $order->updated_at->translatedFormat('d M Y, H:i') : 'Serah Terima Akhir'],
     ];
 
@@ -310,7 +426,7 @@
                 </div>
 
                 @foreach ($order->items as $item)
-                    <div class="mt-4 flex flex-col gap-4 sm:flex-row">
+                    <div class="b2c-enota-item-row mt-4 flex flex-col gap-4 sm:flex-row">
                         <div class="b2c-enota-thumb flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-200/70 bg-gradient-to-br from-slate-100 via-[#00877A]/10 to-teal-100/70 text-[#00877A]">
                             @if ($item->product?->resolved_image_url)
                                 <img src="{{ $item->product->resolved_image_url }}" alt="{{ $item->product->name }}" class="h-full w-full object-cover">
@@ -331,7 +447,7 @@
                                 </span>
                             </div>
                             <h3 class="mt-1.5 text-base font-extrabold text-slate-900">{{ $item->product?->name ?? 'Produk Riset' }}</h3>
-                            <p class="mt-1 text-xs leading-relaxed text-slate-500">
+                            <p class="b2c-enota-desc mt-1 text-xs leading-relaxed text-slate-500">
                                 {{ $item->product?->description }}
                             </p>
                         </div>
@@ -339,7 +455,7 @@
                 @endforeach
 
                 {{-- Grid Detail Operasional --}}
-                <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <div class="b2c-enota-ops-grid mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <div class="rounded-lg border border-slate-200/70 bg-slate-50/70 p-3">
                         <p class="text-[10px] font-semibold text-slate-400">{{ $isLab ? 'Jadwal Pemakaian Lab' : 'Estimasi Penyelesaian' }}</p>
                         <p class="mt-0.5 text-xs font-bold text-slate-800">
@@ -357,7 +473,7 @@
                 </div>
 
                 @if ($order->notes)
-                    <div class="mt-3 rounded-lg border border-sky-200/80 bg-sky-50/60 p-3 text-xs text-slate-700">
+                    <div class="b2c-enota-notes mt-3 rounded-lg border border-sky-200/80 bg-sky-50/60 p-3 text-xs text-slate-700">
                         <span class="font-bold text-[#006E63]">Catatan &amp; Keperluan Riset:</span> {{ $order->notes }}
                     </div>
                 @endif
@@ -387,7 +503,7 @@
                 </div>
 
                 <div class="p-5">
-                    <div class="flex flex-col items-center gap-5 sm:flex-row sm:items-start">
+                    <div class="b2c-enota-qr-row flex flex-col items-center gap-5 sm:flex-row sm:items-start">
                         {{-- Kotak QR Tajam Background Putih --}}
                         <div class="flex shrink-0 flex-col items-center">
                             <div class="rounded-xl border-2 border-dashed border-[#00877A]/35 bg-white p-3 shadow-xs">
@@ -412,7 +528,7 @@
                                 <p class="text-[11px] font-medium text-[#00877A]">{{ $product?->unit?->name ?? 'UPA-RTPU Kampus PNJ Depok' }}</p>
                             </div>
 
-                            <div class="grid grid-cols-1 gap-2.5 text-xs sm:grid-cols-2">
+                            <div class="b2c-enota-qr-grid grid grid-cols-1 gap-2.5 text-xs sm:grid-cols-2">
                                 <div class="rounded-lg border border-slate-200/70 bg-slate-50/70 p-2.5">
                                     <p class="text-[10px] font-bold text-slate-400 uppercase">Kode Pesanan</p>
                                     <p class="mt-0.5 tabular-nums font-extrabold text-slate-900">{{ $order->order_code }}</p>
@@ -471,7 +587,7 @@
                     <h2 class="text-sm font-extrabold text-slate-900">Informasi Kontak Pemesan (Sivitas PNJ)</h2>
                 </div>
 
-                <div class="mt-3.5 grid grid-cols-1 gap-4 text-xs sm:grid-cols-2">
+                <div class="b2c-enota-contact-grid mt-3.5 grid grid-cols-1 gap-4 text-xs sm:grid-cols-2">
                     <div>
                         <p class="text-[11px] text-slate-400">Nama Lengkap &amp; NIM/NIP</p>
                         <p class="mt-0.5 font-bold text-slate-900">{{ $portalUser->name }}</p>
@@ -580,6 +696,12 @@
                             <span class="tabular-nums font-bold text-slate-900">Rp {{ number_format((float) $invoice->ppn_amount, 0, ',', '.') }}</span>
                         </div>
                     @endif
+                    @if ((float) ($invoice?->shipping_cost ?? 0) > 0)
+                        <div class="flex items-center justify-between text-slate-600">
+                            <span>Ongkos Kirim (JNE Reguler)</span>
+                            <span class="tabular-nums font-bold text-slate-900">Rp {{ number_format((float) $invoice->shipping_cost, 0, ',', '.') }}</span>
+                        </div>
+                    @endif
                     <div class="flex items-center justify-between text-slate-600">
                         <span>Biaya Layanan BLU PNJ</span>
                         <span class="rounded bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700">Rp 0</span>
@@ -605,10 +727,41 @@
                         </a>
                     @elseif ($isPaid)
                         @if ($isReady && ! $isLab)
-                            <div class="rounded-lg border border-teal-200 bg-teal-50/70 p-3 text-[11px] text-[#006E63]">
-                                <p class="font-bold">&#10003; Pesanan Siap Diambil</p>
-                                <p class="mt-0.5 leading-relaxed">Tunjukkan kode <strong>{{ $order->order_code }}</strong> beserta KTM/kartu pegawai di loket UPA-RTPU PNJ.</p>
-                            </div>
+                            @if ($isCourier)
+                                <div class="rounded-lg border border-teal-200 bg-teal-50/70 p-3 text-[11px] text-[#006E63] space-y-2">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <p class="inline-flex items-center gap-1.5 font-extrabold text-[#006E63]">
+                                            <svg width="14" height="14" class="shrink-0 text-[#00877A]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                                                <path d="M10 17h4V5H2v12h3" />
+                                                <path d="M20 17h2v-3.34a4 4 0 0 0-1.17-2.83L19 9h-5v8h1" />
+                                                <circle cx="7.5" cy="17.5" r="2.5" />
+                                                <circle cx="17.5" cy="17.5" r="2.5" />
+                                            </svg>
+                                            <span>Info Pengiriman JNE Reguler</span>
+                                        </p>
+                                        <span class="rounded border border-teal-200 bg-white px-1.5 py-0.5 text-[9.5px] font-bold text-[#00877A]">Dalam Pengiriman</span>
+                                    </div>
+                                    <div class="space-y-1 rounded-md border border-teal-200/70 bg-white/90 px-2.5 py-2 text-[10.5px] text-slate-700">
+                                        <div class="flex items-center justify-between gap-2">
+                                            <span class="text-slate-500">Nomor Resi</span>
+                                            <span class="font-mono font-extrabold text-slate-900 tabular-nums">{{ $trackingNo }}</span>
+                                        </div>
+                                        <div class="flex items-center justify-between gap-2">
+                                            <span class="text-slate-500">Estimasi Tiba</span>
+                                            <span class="font-bold text-[#00877A]">1&ndash;2 hari kerja</span>
+                                        </div>
+                                        <div class="border-t border-slate-100 pt-1">
+                                            <p class="text-[10px] text-slate-400">Alamat Tujuan</p>
+                                            <p class="mt-0.5 font-semibold leading-snug text-slate-800">{{ $order->shipping_address ?: 'Alamat pemesan terdaftar' }}</p>
+                                        </div>
+                                    </div>
+                                </div>
+                            @else
+                                <div class="rounded-lg border border-teal-200 bg-teal-50/70 p-3 text-[11px] text-[#006E63]">
+                                    <p class="font-bold">&#10003; Pesanan Siap Diambil</p>
+                                    <p class="mt-0.5 leading-relaxed">Tunjukkan kode pesanan <strong>{{ $order->order_code }}</strong> &amp; KTM/kartu pegawai di loket <strong>Gedung AA Lt. 2 Unit RTPU</strong>.</p>
+                                </div>
+                            @endif
                         @elseif ($isCompleted)
                             <div class="rounded-lg border border-emerald-200 bg-emerald-50/70 p-3 text-[11px] text-emerald-800">
                                 <p class="font-bold">&#10003; Pesanan Selesai &amp; Diserahterimakan</p>

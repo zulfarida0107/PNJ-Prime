@@ -203,6 +203,7 @@
         'b2b.inbox.index' => route('b2b.inbox.index'),
         'b2b.bantuan.index' => route('b2b.bantuan.index'),
         'b2b.profil' => route('b2b.profil'),
+        'b2b.pengaturan' => route('b2b.pengaturan'),
         default => route('b2b.katalog'),
     };
 @endphp

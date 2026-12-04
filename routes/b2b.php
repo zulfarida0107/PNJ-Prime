@@ -22,6 +22,8 @@ Route::middleware(['auth'])
         // Checkout Ready Stock B2B (Jalur Otomatis & Manual/Nego Ongkir)
         Route::get('/checkout/ready-stock/{product}', [MitraB2BController::class, 'checkoutReadyStock'])->name('checkout.ready-stock');
         Route::post('/checkout/ready-stock/{product}', [MitraB2BController::class, 'storeReadyStock'])->name('checkout.ready-stock.store');
+        Route::post('/checkout/ready-stock/{product}/ajukan-ongkir', [MitraB2BController::class, 'submitShippingNegotiation'])->name('checkout.ready-stock.nego.submit');
+        Route::get('/checkout/ready-stock/{product}/status-ongkir', [MitraB2BController::class, 'checkShippingNegotiationStatus'])->name('checkout.ready-stock.nego.status');
 
         // Checkout Pre-Order B2B
         Route::get('/checkout/pre-order/{product}', [MitraB2BController::class, 'checkoutPreOrder'])->name('checkout.pre-order');
@@ -60,4 +62,7 @@ Route::middleware(['auth'])
         Route::get('/profil', [MitraB2BController::class, 'profil'])->name('profil');
         Route::patch('/profil', [MitraB2BController::class, 'updateProfil'])->name('profil.update');
         Route::patch('/profil/password', [MitraB2BController::class, 'updatePassword'])->name('profil.password');
+        Route::get('/pengaturan', [MitraB2BController::class, 'profil'])->name('pengaturan');
+        Route::patch('/pengaturan', [MitraB2BController::class, 'updateProfil'])->name('pengaturan.update');
+        Route::patch('/pengaturan/password', [MitraB2BController::class, 'updatePassword'])->name('pengaturan.password');
     });

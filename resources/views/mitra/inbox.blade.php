@@ -62,14 +62,15 @@
                            class="h-8 w-full rounded-lg border border-slate-200 bg-slate-50 pr-3 pl-8 text-xs text-slate-700 outline-none transition placeholder:text-slate-400 focus:border-[#00877A] focus:bg-white focus:ring-2 focus:ring-[#00877A]/15">
                 </form>
 
-                {{-- Filter Pills Kategori --}}
+                {{-- Filter Pills Kategori (termasuk tab Selesai yang tersinkron dengan Admin RTPU) --}}
                 <div class="flex flex-wrap items-center gap-1.5 text-[11px]">
                     @php
                         $catTabs = [
-                            'semua' => ['Semua', $counts['semua']],
-                            'nego_ongkir' => ['Nego Ongkir', $counts['nego_ongkir']],
-                            'pesanan' => ['Produk & MTO', $counts['pesanan']],
-                            'lab' => ['Lab', $counts['lab']],
+                            'semua' => ['Aktif', $counts['semua'] ?? 0],
+                            'nego_ongkir' => ['Nego Ongkir', $counts['nego_ongkir'] ?? 0],
+                            'pesanan' => ['Produk & MTO', $counts['pesanan'] ?? 0],
+                            'lab' => ['Lab', $counts['lab'] ?? 0],
+                            'selesai' => ['Selesai', $counts['selesai'] ?? 0],
                         ];
                     @endphp
                     @foreach ($catTabs as $catKey => [$catLabel, $catCount])
@@ -87,12 +88,13 @@
                 @forelse ($threads as $tid => $t)
                     @php
                         $isActive = ($activeThread['id'] ?? '') === $tid;
+                        $isResolvedItem = (bool) ($t['is_resolved'] ?? (($t['status'] ?? '') === 'selesai'));
                         $catBadge = match ($t['mitra_category'] ?? 'pesanan') {
                             'nego_ongkir' => ['Nego Ongkir', 'border-amber-200 bg-amber-50 text-amber-800'],
                             'lab' => ['Reservasi Lab', 'border-teal-200 bg-[#E6F4F2] text-[#007266]'],
                             default => ['Pre-Order & Produk', 'border-sky-200 bg-sky-50 text-sky-700'],
                         };
-                        $searchBlob = strtolower(implode(' ', [$t['product_summary'] ?? '', $t['order_code'] ?? '', $t['last_message'] ?? '', $catBadge[0]]));
+                        $searchBlob = strtolower(implode(' ', [$t['product_summary'] ?? '', $t['order_code'] ?? '', $t['last_message'] ?? '', $catBadge[0], $isResolvedItem ? 'selesai' : 'aktif']));
                     @endphp
                     <a href="{{ route('b2b.inbox.index', array_filter(['thread' => $tid, 'kategori' => $activeCategory !== 'semua' ? $activeCategory : null, 'q' => $searchQuery !== '' ? $searchQuery : null])) }}"
                        data-search-item
@@ -105,15 +107,29 @@
                             </span>
                         </div>
                         <div class="mt-1 flex flex-wrap items-center gap-1.5">
-                            <span class="rounded border px-1.5 py-0.5 text-[9.5px] font-semibold {{ $catBadge[1] }}">{{ $catBadge[0] }}</span>
+                            @if ($isResolvedItem)
+                                <span class="rounded border border-slate-300 bg-slate-100 px-1.5 py-0.5 text-[9.5px] font-bold text-slate-700">Selesai</span>
+                            @else
+                                <span class="rounded border px-1.5 py-0.5 text-[9.5px] font-semibold {{ $catBadge[1] }}">{{ $catBadge[0] }}</span>
+                            @endif
+                            @if (($t['approval_status'] ?? '') === 'pending' && ! $isResolvedItem)
+                                <span class="rounded border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[9px] font-bold text-amber-800">Menunggu ACC</span>
+                            @elseif (($t['approval_status'] ?? '') === 'approved')
+                                <span class="rounded border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[9px] font-bold text-emerald-700">ACC RTPU</span>
+                            @endif
                             <span class="tabular-nums font-mono text-[10px] text-slate-400">{{ $t['order_code'] }}</span>
                         </div>
                         <p class="mt-1.5 text-[11px] text-slate-500 line-clamp-1">{{ $t['last_message'] }}</p>
                     </a>
                 @empty
                     <div class="px-5 py-10 text-center text-xs text-slate-500">
-                        <p class="font-semibold text-slate-700">Belum ada percakapan pada kategori ini.</p>
-                        <p class="mt-1 text-[11px]">Klik tombol <strong>Mulai Diskusi Baru</strong> untuk menghubungi Admin UPA-RTPU PNJ.</p>
+                        @if ($activeCategory === 'selesai')
+                            <p class="font-semibold text-slate-700">Belum ada diskusi yang ditandai selesai.</p>
+                            <p class="mt-1 text-[11px]">Diskusi yang sudah diselesaikan Admin RTPU akan muncul otomatis di tab ini.</p>
+                        @else
+                            <p class="font-semibold text-slate-700">Belum ada percakapan pada kategori ini.</p>
+                            <p class="mt-1 text-[11px]">Klik tombol <strong>Mulai Diskusi Baru</strong> untuk menghubungi Admin UPA-RTPU PNJ.</p>
+                        @endif
                     </div>
                 @endforelse
             </div>
@@ -130,6 +146,9 @@
         {{-- KOLOM KANAN: RUANG CHAT AKTIF & USULAN NEGOSIASI PENGIRIMAN --}}
         <section class="lg:col-span-8 flex flex-col overflow-hidden rounded-lg border border-slate-200/80 bg-white lg:h-[590px]">
             @if ($activeThread)
+                @php
+                    $activeResolved = (bool) ($activeThread['is_resolved'] ?? (($activeThread['status'] ?? '') === 'selesai'));
+                @endphp
                 {{-- Header Percakapan --}}
                 <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-white px-4 py-3 shrink-0">
                     <div class="flex items-center gap-3 min-w-0">
@@ -139,6 +158,12 @@
                         <div class="min-w-0">
                             <div class="flex flex-wrap items-center gap-2">
                                 <h2 class="text-sm font-bold text-slate-900 truncate">{{ $activeThread['product_summary'] }}</h2>
+                                @if ($activeResolved)
+                                    <span class="inline-flex items-center gap-1 rounded-full border border-slate-300 bg-slate-100 px-2 py-0.5 text-[10px] font-bold text-slate-700">
+                                        <svg width="10" height="10" class="h-2.5 w-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="20 6 9 17 4 12"/></svg>
+                                        Selesai
+                                    </span>
+                                @endif
                                 <span class="tabular-nums rounded border border-slate-200 bg-slate-50 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-slate-600">
                                     {{ $activeThread['order_code'] }}
                                 </span>
@@ -164,6 +189,24 @@
                     </a>
                 </div>
 
+                {{-- Banner Status Selesai (Sinkron dengan Admin RTPU) --}}
+                @if ($activeResolved)
+                    <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 bg-slate-100 px-4 py-2 text-[11px] text-slate-700 shrink-0">
+                        <div class="flex items-center gap-2">
+                            <span class="flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-emerald-600 text-white">
+                                <svg width="10" height="10" class="h-2.5 w-2.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><polyline points="20 6 9 17 4 12"/></svg>
+                            </span>
+                            <span>
+                                <strong class="text-slate-900">Diskusi telah ditandai selesai</strong>
+                                @if (! empty($activeThread['resolved_at_label']))
+                                    <span class="text-slate-500">&bull; {{ $activeThread['resolved_at_label'] }}</span>
+                                @endif
+                            </span>
+                        </div>
+                        <span class="text-[10.5px] text-slate-500">Kirim balasan di bawah bila ingin membuka kembali diskusi.</span>
+                    </div>
+                @endif
+
                 {{-- Strip Ringkasan Pengiriman / Nego Ongkir --}}
                 <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50/80 px-4 py-2 text-[11px] shrink-0">
                     <div class="flex flex-wrap items-center gap-2 text-slate-600">
@@ -175,7 +218,11 @@
                         <strong class="text-slate-800">{{ $activeThread['selected_expedition'] ?? 'Kargo Rekanan / Ekspedisi Pihak Ketiga' }}</strong>
                     </div>
                     <div class="tabular-nums font-semibold">
-                        @if (isset($activeThread['adjusted_shipping']) && $activeThread['adjusted_shipping'] !== null)
+                        @if (($activeThread['approval_status'] ?? '') === 'pending' && ($activeThread['adjusted_shipping'] ?? null) === null)
+                            <span class="rounded bg-amber-100 px-2 py-0.5 text-[10.5px] font-bold text-amber-800">
+                                Menunggu ACC Admin RTPU
+                            </span>
+                        @elseif (isset($activeThread['adjusted_shipping']) && $activeThread['adjusted_shipping'] !== null)
                             <span class="text-[#00877A]">
                                 Tarif Disepakati: Rp {{ number_format((float) $activeThread['adjusted_shipping'], 0, ',', '.') }}
                             </span>
@@ -265,10 +312,11 @@
                     @endforeach
                 </div>
 
-                {{-- Form Balas Pesan & Usulan Nego Ongkir --}}
-                <form method="POST" action="{{ route('b2b.inbox.send') }}" class="border-t border-slate-100 bg-white p-3 space-y-2.5 shrink-0">
+                {{-- Form Balas Pesan & Usulan Nego Ongkir (dengan guard anti double-submit + client_msg_id) --}}
+                <form id="mitraReplyForm" method="POST" action="{{ route('b2b.inbox.send') }}" class="border-t border-slate-100 bg-white p-3 space-y-2.5 shrink-0">
                     @csrf
                     <input type="hidden" name="thread_id" value="{{ $activeThread['id'] }}">
+                    <input type="hidden" name="client_msg_id" class="js-client-msg-id" value="">
 
                     {{-- Bar Toggle Usulan Pengiriman --}}
                     <div class="flex flex-wrap items-center gap-2 text-[11px]">
@@ -315,8 +363,8 @@
                                   placeholder="Tulis balasan koordinasi teknis, spesifikasi Pre-Order, atau permintaan penyesuaian ongkir..."
                                   class="flex-1 resize-none rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-[#00877A] focus:bg-white focus:ring-2 focus:ring-[#00877A]/15"></textarea>
                         <button type="submit"
-                                class="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg bg-[#00877A] px-4 text-xs font-bold text-white transition-colors hover:bg-[#007266] active:scale-[0.98]">
-                            <span>Kirim</span>
+                                class="js-submit-btn inline-flex h-10 shrink-0 items-center gap-1.5 rounded-lg bg-[#00877A] px-4 text-xs font-bold text-white transition-colors hover:bg-[#007266] disabled:opacity-60 disabled:cursor-not-allowed active:scale-[0.98]">
+                            <span class="js-submit-label">Kirim</span>
                             <svg width="14" height="14" class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
                                 <line x1="22" y1="2" x2="11" y2="13"/>
                                 <polygon points="22 2 15 22 11 13 2 9 22 2"/>
@@ -358,8 +406,10 @@
             <button type="button" id="inbox-close-new-modal" class="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700">&times;</button>
         </div>
 
-        <form method="POST" action="{{ route('b2b.inbox.create') }}" class="p-5 space-y-3.5 text-xs">
+        <form id="mitraNewThreadForm" method="POST" action="{{ route('b2b.inbox.create') }}" class="p-5 space-y-3.5 text-xs">
             @csrf
+            <input type="hidden" name="client_msg_id" class="js-client-msg-id" value="">
+
             <div class="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <div>
                     <label for="new-topic-category" class="mb-1 block font-semibold text-slate-700">Kategori Diskusi <span class="text-rose-500">*</span></label>
@@ -405,8 +455,8 @@
                     Batal
                 </button>
                 <button type="submit"
-                        class="rounded-lg bg-[#00877A] px-4 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#007266] active:scale-[0.98]">
-                    Kirim &amp; Buka Diskusi
+                        class="js-submit-btn rounded-lg bg-[#00877A] px-4 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[#007266] disabled:opacity-60 disabled:cursor-not-allowed active:scale-[0.98]">
+                    <span class="js-submit-label">Kirim &amp; Buka Diskusi</span>
                 </button>
             </div>
         </form>
@@ -417,10 +467,89 @@
 @push('scripts')
 <script>
     (function () {
+        function generateClientMsgId(prefix) {
+            if (window.crypto && typeof window.crypto.randomUUID === 'function') {
+                return prefix + '-' + window.crypto.randomUUID();
+            }
+            return prefix + '-' + Date.now() + '-' + Math.random().toString(36).slice(2, 10);
+        }
+
+        function attachSubmitGuard(form, prefix) {
+            if (!form || form.dataset.guardBound === '1') return null;
+            form.dataset.guardBound = '1';
+
+            let isSubmitting = false;
+            const submitBtn = form.querySelector('.js-submit-btn, button[type="submit"]');
+            const labelEl = form.querySelector('.js-submit-label');
+            const clientIdInput = form.querySelector('.js-client-msg-id');
+            const originalLabel = labelEl ? labelEl.textContent : (submitBtn ? submitBtn.textContent : 'Kirim');
+
+            function refreshToken() {
+                if (clientIdInput) {
+                    clientIdInput.value = generateClientMsgId(prefix);
+                }
+            }
+
+            function resetGuard() {
+                isSubmitting = false;
+                if (submitBtn) submitBtn.disabled = false;
+                if (labelEl) labelEl.textContent = originalLabel;
+                refreshToken();
+            }
+
+            refreshToken();
+
+            form.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter' && isSubmitting) {
+                    e.preventDefault();
+                    e.stopImmediatePropagation();
+                    return false;
+                }
+                if (e.key === 'Enter' && e.target && e.target.tagName !== 'TEXTAREA' && isSubmitting) {
+                    e.preventDefault();
+                    return false;
+                }
+            });
+
+            form.addEventListener('submit', function (e) {
+                if (isSubmitting) {
+                    e.preventDefault();
+                    e.stopImmediatePropagation();
+                    return false;
+                }
+                if (typeof form.checkValidity === 'function' && !form.checkValidity()) {
+                    return;
+                }
+
+                isSubmitting = true;
+                if (clientIdInput && !clientIdInput.value) {
+                    refreshToken();
+                }
+                if (submitBtn) submitBtn.disabled = true;
+                if (labelEl) {
+                    labelEl.textContent = 'Mengirim...';
+                } else if (submitBtn) {
+                    submitBtn.textContent = 'Mengirim...';
+                }
+            });
+
+            window.addEventListener('pageshow', function (evt) {
+                if (evt.persisted || isSubmitting) {
+                    resetGuard();
+                }
+            });
+
+            return { refreshToken: refreshToken, resetGuard: resetGuard };
+        }
+
         const stream = document.getElementById('mitra-chat-stream');
         if (stream) {
             stream.scrollTop = stream.scrollHeight;
         }
+
+        // Guard anti double-submit pada form balas pesan B2B & buat diskusi baru B2B
+        attachSubmitGuard(document.getElementById('mitraReplyForm'), 'mitra-msg');
+        const newThreadGuard = attachSubmitGuard(document.getElementById('mitraNewThreadForm'), 'mitra-new');
 
         // Toggle input usulan pengiriman (Kargo Rekanan Manual / Ambil Mandiri Rp 0)
         const radios = document.querySelectorAll('.inbox-proposal-radio');
@@ -453,6 +582,7 @@
 
         if (openBtn && modal) {
             openBtn.addEventListener('click', function () {
+                if (newThreadGuard) newThreadGuard.resetGuard();
                 modal.classList.remove('hidden');
                 modal.classList.add('flex');
             });

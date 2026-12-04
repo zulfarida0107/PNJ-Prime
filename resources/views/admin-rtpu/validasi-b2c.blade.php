@@ -145,6 +145,11 @@
                             $unitName = $firstItem?->product?->unit?->name ?? '-';
                             $totalVal = $payload['financials']['grand_total'];
 
+                            $isCourier = $payload['is_courier_delivery'] ?? \App\Http\Controllers\AdminRTPUController::isCourierDelivery($ord);
+                            $isLab = $ord->order_type === 'lab_reservation';
+                            $readyStatusLabel = $payload['ready_status_label'] ?? ($isLab ? 'Siap Digunakan' : ($isCourier ? 'Dalam Pengiriman (JNE)' : 'Siap Diambil'));
+                            $markReadyLabel = $payload['mark_ready_label'] ?? ($isLab ? 'Tandai Siap Digunakan' : ($isCourier ? 'Serahkan ke Kurir (JNE)' : 'Tandai Siap Diambil'));
+
                             $trackBadge = match ($ord->order_type) {
                                 'lab_reservation' => ['Jalur Cepat / Lab', 'bg-[#F0FDFA] text-[#00877A] border-[#99F6E4]'],
                                 'pre_order' => ['Pre-Order / Riset', 'bg-purple-50 text-purple-700 border-purple-200'],
@@ -155,7 +160,7 @@
                                 'menunggu_verifikasi' => ['Menunggu Approval', 'bg-amber-50 text-amber-700 border-amber-200', 'bg-amber-500'],
                                 'menunggu_pembayaran' => ['Menunggu Pelunasan', 'bg-amber-50 text-amber-700 border-amber-200', 'bg-amber-500'],
                                 'diproses' => ['Diproses Unit', 'bg-sky-50 text-sky-700 border-sky-200', 'bg-sky-500'],
-                                'siap_diambil' => ['Siap Diambil', 'bg-teal-50 text-[#00877A] border-teal-200', 'bg-[#00877A]'],
+                                'siap_diambil' => [$readyStatusLabel, 'bg-teal-50 text-[#00877A] border-teal-200', 'bg-[#00877A]'],
                                 'selesai' => ['Selesai / Lunas', 'bg-emerald-50 text-emerald-700 border-emerald-200', 'bg-emerald-500'],
                                 'dibatalkan' => ['Ditolak / Dibatalkan', 'bg-rose-50 text-rose-700 border-rose-200', 'bg-rose-500'],
                                 default => [$ord->status, 'bg-slate-100 text-slate-700 border-slate-200', 'bg-slate-400'],
@@ -194,6 +199,11 @@
                                 <p class="text-[11.5px] font-bold text-slate-700 mt-1.5 tabular-nums">
                                     Tarif B2C: Rp {{ number_format($totalVal, 0, ',', '.') }}
                                 </p>
+                                @if (! $isLab)
+                                    <p class="text-[11px] font-semibold mt-0.5 {{ $isCourier ? 'text-[#00877A]' : 'text-slate-500' }}">
+                                        {{ $isCourier ? 'Ekspedisi JNE Reguler' : 'Ambil Mandiri (Loket RTPU)' }}
+                                    </p>
+                                @endif
                             </td>
                             <td class="px-4 py-4 align-middle whitespace-nowrap">
                                 <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-[11.5px] font-semibold {{ $statusPill[1] }}">
@@ -230,8 +240,12 @@
                                             <input type="hidden" name="action" value="mark_ready">
                                             <button type="submit"
                                                     class="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg bg-sky-600 hover:bg-sky-700 text-white text-[12px] font-bold shadow-sm transition-all active:scale-[0.98]">
-                                                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/></svg>
-                                                <span>Tandai Siap Diambil</span>
+                                                @if ($isCourier)
+                                                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 17h4V5H2v12h3"/><path d="M20 17h2v-3.34a4 4 0 0 0-1.17-2.83L19 9h-5v8h1"/><circle cx="7.5" cy="17.5" r="2.5"/><circle cx="17.5" cy="17.5" r="2.5"/></svg>
+                                                @else
+                                                    <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/></svg>
+                                                @endif
+                                                <span>{{ $markReadyLabel }}</span>
                                             </button>
                                         </form>
 

@@ -527,7 +527,7 @@ class PimpinanRTPUController extends Controller
         DB::transaction(function () use ($order, $financials, $noteBody) {
             if (! $order->invoice) {
                 Invoice::create([
-                    'invoice_number' => $this->generateInvoiceNumber(),
+                    'invoice_number' => $this->generateUniqueInvoiceNumber($order),
                     'order_id' => $order->id,
                     'dpp' => $financials['gross_subtotal'],
                     'discount_b2b' => $financials['discount_b2b'],
@@ -1743,17 +1743,14 @@ class PimpinanRTPUController extends Controller
         });
     }
 
-    protected function generateInvoiceNumber(): string
+    protected function generateUniqueInvoiceNumber(?Order $order = null): string
     {
-        $datePart = now()->format('Ymd');
-        $seq = (Invoice::max('id') ?? 0) + 1;
+        return Invoice::generateUniqueInvoiceNumber($order, 'INV-PNJ');
+    }
 
-        do {
-            $candidate = sprintf('INV-PNJ-%s-%04d', $datePart, $seq);
-            $seq++;
-        } while (Invoice::where('invoice_number', $candidate)->exists());
-
-        return $candidate;
+    protected function generateInvoiceNumber(?Order $order = null): string
+    {
+        return $this->generateUniqueInvoiceNumber($order);
     }
 
     protected function generateVaNumber(Order $order): string

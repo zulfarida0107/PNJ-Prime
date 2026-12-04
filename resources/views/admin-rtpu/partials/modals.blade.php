@@ -298,12 +298,19 @@
         </div>
         <div class="p-5 divide-y divide-slate-100">
             @forelse (($verificationLogs ?? []) as $logOrd)
+                @php
+                    $logStatusLabel = $logOrd->status === 'siap_diambil'
+                        ? ($logOrd->order_type === 'lab_reservation'
+                            ? 'Siap Digunakan'
+                            : (\App\Http\Controllers\AdminRTPUController::isCourierDelivery($logOrd) ? 'Dalam Pengiriman (JNE)' : 'Siap Diambil'))
+                        : str_replace('_', ' ', ucfirst($logOrd->status));
+                @endphp
                 <div class="py-3 first:pt-0 last:pb-0 flex items-start justify-between gap-3 text-[12px]">
                     <div class="min-w-0">
                         <div class="flex items-center gap-2">
                             <span class="font-mono font-bold text-[#00877A] tabular-nums">#{{ $logOrd->order_code }}</span>
                             <span class="px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 text-[10px] font-bold uppercase">{{ $logOrd->segment }}</span>
-                            <span class="px-2 py-0.5 rounded bg-amber-50 text-amber-700 text-[10px] font-semibold">{{ str_replace('_', ' ', ucfirst($logOrd->status)) }}</span>
+                            <span class="px-2 py-0.5 rounded bg-amber-50 text-amber-700 text-[10px] font-semibold">{{ $logStatusLabel }}</span>
                         </div>
                         <p class="font-bold text-slate-900 mt-1 truncate">
                             {{ $logOrd->segment === 'b2b' ? ($logOrd->user?->company_name ?: ($logOrd->user?->name ?? '-')) : ($logOrd->user?->name ?? '-') }}
@@ -620,11 +627,16 @@
             ? 'px-2 py-0.5 rounded-full bg-[#F0FDFA] text-[#00877A] border border-[#99F6E4] text-[10.5px] font-bold'
             : 'px-2 py-0.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200 text-[10.5px] font-bold';
 
+        const isCourier = Boolean(data.is_courier_delivery);
+        const isLab = data.order_type === 'lab_reservation';
+        const readyStatusLabel = data.ready_status_label || (isLab ? 'Siap Digunakan' : (isCourier ? 'Dalam Pengiriman (JNE)' : 'Siap Diambil'));
+        const markReadyLabel = data.mark_ready_label || (isLab ? 'Tandai Siap Digunakan' : (isCourier ? 'Serahkan ke Kurir (JNE)' : 'Tandai Siap Diambil'));
+
         const statusNames = {
             menunggu_verifikasi: ['Menunggu Approval', 'bg-amber-50 text-amber-700 border border-amber-200'],
             menunggu_pembayaran: ['Menunggu Pelunasan', 'bg-sky-50 text-sky-700 border border-sky-200'],
             diproses: ['Diproses Unit', 'bg-indigo-50 text-indigo-700 border border-indigo-200'],
-            siap_diambil: ['Siap Diambil', 'bg-teal-50 text-teal-700 border border-teal-200'],
+            siap_diambil: [readyStatusLabel, 'bg-teal-50 text-teal-700 border border-teal-200'],
             selesai: ['Selesai', 'bg-emerald-50 text-emerald-700 border border-emerald-200'],
             dibatalkan: ['Dibatalkan', 'bg-rose-50 text-rose-700 border border-rose-200'],
         };
@@ -648,8 +660,12 @@
                 ['NIM / NIP', data.nim_nip],
                 ['Prodi / Unit', data.prodi_unit],
                 ['Telepon / Email', data.phone + ' • ' + data.email],
+                ['Metode Pengiriman', data.delivery_method_label || (isLab ? 'Reservasi Fasilitas Lab' : (isCourier ? 'Ekspedisi JNE Reguler' : 'Ambil Mandiri (Gedung AA Lt. 2)'))],
                 ['Alamat / Lokasi', data.shipping_address],
             ];
+        if (!isB2b && isCourier && data.tracking_number && (data.status === 'siap_diambil' || data.status === 'selesai')) {
+            idRows.push(['No. Resi JNE', data.tracking_number]);
+        }
         if (data.booking_date) {
             idRows.push(['Jadwal Lab', data.booking_date + (data.booking_slot ? ' (' + data.booking_slot + ')' : '')]);
         }
@@ -764,15 +780,21 @@
             const btnReady = document.createElement('button');
             btnReady.type = 'button';
             btnReady.className = 'px-3.5 py-2 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-[12px] font-bold transition-all active:scale-[0.98]';
-            btnReady.textContent = 'Tandai Siap Diambil';
+            btnReady.textContent = markReadyLabel;
             btnReady.onclick = function () {
                 closeModal('modalDetailBerkas');
                 openOrderActionModal({
                     url: data.action_url,
                     action: 'mark_ready',
-                    title: 'Tandai Siap Diambil?',
-                    message: 'Pesanan #' + data.order_code + ' akan ditandai Siap Diambil / Diserahterimakan.',
-                    confirmText: 'Tandai Siap Diambil',
+                    title: isCourier
+                        ? 'Serahkan ke Kurir (JNE)?'
+                        : (isLab ? 'Tandai Siap Digunakan?' : 'Tandai Siap Diambil?'),
+                    message: isCourier
+                        ? ('Paket pesanan #' + data.order_code + ' akan diserahkan ke kurir JNE Reguler menuju alamat pemesan (' + (data.shipping_address || '-') + ').')
+                        : (isLab
+                            ? ('Reservasi laboratorium #' + data.order_code + ' akan ditandai Siap Digunakan sesuai jadwal.')
+                            : ('Pesanan #' + data.order_code + ' akan ditandai Siap Diambil oleh pemesan di loket Gedung AA Lt. 2 Unit RTPU.')),
+                    confirmText: markReadyLabel,
                     tone: 'teal',
                 });
             };

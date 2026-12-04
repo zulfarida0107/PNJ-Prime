@@ -89,18 +89,46 @@ class MahasiswaB2CController extends Controller
     }
 
     /**
+     * Deteksi apakah pesanan menggunakan pengiriman kurir/ekspedisi (JNE Reguler).
+     */
+    public static function isCourierDelivery(Order $order): bool
+    {
+        return $order->isCourierDelivery();
+    }
+
+    /**
+     * Nomor resi otomatis untuk pesanan pengiriman JNE Reguler.
+     */
+    public static function trackingNumber(Order $order): string
+    {
+        return $order->courierTrackingNumber();
+    }
+
+    /**
      * Pemetaan tunggal status pesanan B2C yang disinkronkan dengan AdminRTPUController.
      *
      * Nilai kolom `orders.status` yang ditulis AdminRTPUController::actionB2c():
      * - menunggu_verifikasi (pengajuan awal)
      * - menunggu_pembayaran (Approve & Terbitkan Invoice)
      * - diproses            (Konfirmasi Lunas & Proses / pelunasan B2C)
-     * - siap_diambil        (Tandai Siap Diambil)
+     * - siap_diambil        (Tandai Siap Diambil / Serahkan ke Kurir JNE / Siap Digunakan)
      * - selesai             (Tandai Selesai / konfirmasi terima)
      * - dibatalkan          (Tolak Pesanan / batalkan)
      */
-    public static function statusMeta(string $status): array
+    public static function statusMeta(string $status, ?Order $order = null): array
     {
+        $isLab = $order?->order_type === 'lab_reservation';
+        $isCourier = $order ? self::isCourierDelivery($order) : false;
+
+        $readyLabel = $isLab
+            ? 'Siap Digunakan'
+            : ($isCourier ? 'Dalam Pengiriman (JNE)' : 'Siap Diambil');
+        $readyDescription = $isLab
+            ? 'Reservasi fasilitas laboratorium telah siap digunakan sesuai jadwal dengan menunjukkan QR Pass & KTM.'
+            : ($isCourier
+                ? 'Paket pesanan B2C telah diserahkan ke kurir JNE Reguler menuju alamat pemesan. Estimasi tiba 1–2 hari kerja.'
+                : 'Pesanan telah selesai diproses unit RTPU dan siap diambil di loket Gedung AA Lt. 2 Unit RTPU dengan menunjukkan kode pesanan & KTM.');
+
         return match ($status) {
             'menunggu_verifikasi' => [
                 'label' => 'Menunggu Verifikasi',
@@ -127,12 +155,12 @@ class MahasiswaB2CController extends Controller
                 'description' => 'Pembayaran telah terkonfirmasi. Pesanan sedang disiapkan atau dikerjakan oleh unit pengelola PNJ.',
             ],
             'siap_diambil' => [
-                'label' => 'Siap Diambil',
-                'short' => 'Siap Diambil',
+                'label' => $readyLabel,
+                'short' => $readyLabel,
                 'badge_cls' => 'border-teal-200 bg-teal-50 text-[#00877A]',
                 'dot_cls' => 'bg-[#00877A]',
                 'step' => 4,
-                'description' => 'Pesanan telah selesai diproses unit RTPU dan siap diambil/digunakan dengan menunjukkan kode pesanan atau QR Pass.',
+                'description' => $readyDescription,
             ],
             'selesai' => [
                 'label' => 'Selesai',
@@ -466,7 +494,6 @@ class MahasiswaB2CController extends Controller
             $combinedNotes
         ) {
             $orderCode = 'ORD-' . now()->format('Ymd') . '-' . strtoupper(Str::random(4));
-            $invoiceNumber = 'INV/' . now()->format('Y') . '/BLU-' . str_pad((string) random_int(1000, 9999), 4, '0', STR_PAD_LEFT);
             $vaNumber = '88770' . str_pad(preg_replace('/\D/', '', (string) ($portalUser->nim_nip ?? '2107411058')), 8, '0', STR_PAD_LEFT) . random_int(10, 99);
 
             $order = Order::create([
@@ -495,6 +522,8 @@ class MahasiswaB2CController extends Controller
                 'unit_price' => $unitPrice,
                 'subtotal' => $subtotal,
             ]);
+
+            $invoiceNumber = $this->generateUniqueInvoiceNumber($order);
 
             Invoice::create([
                 'invoice_number' => $invoiceNumber,
@@ -628,10 +657,14 @@ class MahasiswaB2CController extends Controller
             abort(404, 'Pesanan tidak ditemukan atau Anda tidak memiliki akses ke pesanan ini.');
         }
 
+        $isCourierDelivery = self::isCourierDelivery($resolvedOrder);
+
         return view('Mahasiswa atau Dosen (B2C).pesanan-detail', array_merge(
             $this->sharedLayoutData($portalUser),
             [
                 'order' => $resolvedOrder,
+                'isCourierDelivery' => $isCourierDelivery,
+                'trackingNumber' => $isCourierDelivery ? self::trackingNumber($resolvedOrder) : null,
             ]
         ));
     }
@@ -1031,7 +1064,6 @@ class MahasiswaB2CController extends Controller
             $combinedNotes
         ) {
             $orderCode = 'ORD-RS-' . now()->format('Ymd') . '-' . strtoupper(Str::random(4));
-            $invoiceNumber = 'INV/' . now()->format('Y') . '/BLU-' . str_pad((string) random_int(1000, 9999), 4, '0', STR_PAD_LEFT);
             $vaNumber = '88770' . str_pad(preg_replace('/\D/', '', (string) ($portalUser->nim_nip ?? '2107411058')), 8, '0', STR_PAD_LEFT) . random_int(10, 99);
 
             $order = Order::create([
@@ -1052,6 +1084,8 @@ class MahasiswaB2CController extends Controller
                 'unit_price' => $unitPrice,
                 'subtotal' => $dpp,
             ]);
+
+            $invoiceNumber = $this->generateUniqueInvoiceNumber($order);
 
             Invoice::create([
                 'invoice_number' => $invoiceNumber,
@@ -1376,26 +1410,33 @@ class MahasiswaB2CController extends Controller
 
         // Jika invoice belum dibuat saat Admin menyetujui, pastikan ter-generate otomatis (100% Lunas)
         if (! $order->invoice) {
-            $dpp = (float) $order->items->sum('subtotal');
-            $shippingCost = 20000.0;
-            $ppnAmount = round($dpp * 0.11);
-            $grandTotal = $dpp + $shippingCost + $ppnAmount;
+            $invoice = DB::transaction(function () use ($order, $portalUser) {
+                $existing = $order->invoice()->first();
+                if ($existing) {
+                    return $existing;
+                }
 
-            $invoice = Invoice::create([
-                'invoice_number' => 'INV/' . now()->format('Y') . '/BLU-' . str_pad((string) random_int(1000, 9999), 4, '0', STR_PAD_LEFT),
-                'order_id' => $order->id,
-                'dpp' => $dpp,
-                'discount_b2b' => 0,
-                'shipping_cost' => $shippingCost,
-                'ppn_amount' => $ppnAmount,
-                'pph23_amount' => 0,
-                'emeterai_amount' => 0,
-                'grand_total' => $grandTotal,
-                'va_number' => '88770' . str_pad(preg_replace('/\D/', '', (string) ($portalUser->nim_nip ?? '2107411058')), 8, '0', STR_PAD_LEFT) . random_int(10, 99),
-                'payment_method' => 'va_mandiri_blu',
-                'payment_status' => 'unpaid',
-                'due_at' => now()->addDay()->endOfDay(),
-            ]);
+                $dpp = (float) $order->items->sum('subtotal');
+                $shippingCost = 20000.0;
+                $ppnAmount = round($dpp * 0.11);
+                $grandTotal = $dpp + $shippingCost + $ppnAmount;
+
+                return Invoice::create([
+                    'invoice_number' => $this->generateUniqueInvoiceNumber($order),
+                    'order_id' => $order->id,
+                    'dpp' => $dpp,
+                    'discount_b2b' => 0,
+                    'shipping_cost' => $shippingCost,
+                    'ppn_amount' => $ppnAmount,
+                    'pph23_amount' => 0,
+                    'emeterai_amount' => 0,
+                    'grand_total' => $grandTotal,
+                    'va_number' => '88770' . str_pad(preg_replace('/\D/', '', (string) ($portalUser->nim_nip ?? '2107411058')), 8, '0', STR_PAD_LEFT) . random_int(10, 99),
+                    'payment_method' => 'va_mandiri_blu',
+                    'payment_status' => 'unpaid',
+                    'due_at' => now()->addDay()->endOfDay(),
+                ]);
+            });
 
             $order->setRelation('invoice', $invoice);
         }
@@ -1543,5 +1584,13 @@ class MahasiswaB2CController extends Controller
                 'comment' => trim($validated['comment']),
             ])
             ->with('success', 'Terima kasih! Ulasan & penilaian Anda untuk layanan laboratorium PNJ telah tersimpan.');
+    }
+
+    /**
+     * Generator nomor invoice unik untuk pesanan B2C Mahasiswa/Dosen.
+     */
+    protected function generateUniqueInvoiceNumber(?Order $order = null): string
+    {
+        return Invoice::generateUniqueInvoiceNumber($order, 'BLU');
     }
 }

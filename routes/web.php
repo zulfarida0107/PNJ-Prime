@@ -29,6 +29,11 @@ Route::post('/login/sso', [AuthController::class, 'loginSso'])->name('login.sso.
 
 Route::get('/login/mitra', [AuthController::class, 'showLoginMitra'])->name('login.mitra');
 
+Route::get('/lupa-password/mitra', [AuthController::class, 'showForgotPasswordMitra'])->name('password.mitra.request');
+Route::post('/lupa-password/mitra/verifikasi', [AuthController::class, 'verifyForgotPasswordMitra'])->name('password.mitra.verify');
+Route::post('/lupa-password/mitra/reset', [AuthController::class, 'resetPasswordMitra'])->name('password.mitra.reset');
+Route::post('/lupa-password/mitra/batal', [AuthController::class, 'cancelForgotPasswordMitra'])->name('password.mitra.cancel');
+
 Route::get('/register/mitra', [AuthController::class, 'showRegisterMitra'])->name('register.mitra');
 Route::post('/register/mitra', [AuthController::class, 'registerMitra'])->name('register.mitra.store');
 

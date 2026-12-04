@@ -20,6 +20,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -309,13 +310,15 @@ class MitraB2BController extends Controller
                 ]);
         }
 
+        $redirectRoute = $request->routeIs('b2b.pengaturan.*') ? 'b2b.pengaturan' : 'b2b.profil';
+
         return redirect()
-            ->route('b2b.profil')
+            ->route($redirectRoute)
             ->with('success', 'Profil kontak PIC dan alamat penagihan perusahaan berhasil diperbarui.');
     }
 
     /**
-     * Halaman Checkout Ready Stock B2B (Jalur Pengiriman Otomatis & Jalur Manual/Nego Ongkir).
+     * Halaman Checkout Ready Stock B2B (Jalur Pengiriman Otomatis & Jalur Manual/Nego Ongkir Resmi ACC Admin RTPU).
      */
     public function checkoutReadyStock(Request $request, string $product): View
     {
@@ -323,7 +326,11 @@ class MitraB2BController extends Controller
         $item = $this->resolvePublishedProduct($product, 'ready_stock');
         $maxStock = max(1, (int) $item->stock);
         $initialQty = max(1, min((int) $request->query('qty', 1), $maxStock));
-        $initialMode = $request->query('mode') === 'manual' ? 'manual' : 'otomatis';
+
+        $negoThread = $this->findCheckoutShippingNegotiation($mitra, (int) $item->id);
+        $shippingNegotiation = $this->formatCheckoutNegotiationPayload($negoThread);
+        $isApprovedNego = $shippingNegotiation !== null && ($shippingNegotiation['approval_status'] ?? '') === 'approved';
+        $initialMode = $isApprovedNego ? 'manual' : 'otomatis';
 
         $activeOrder = null;
         if ($request->filled('order')) {
@@ -336,10 +343,14 @@ class MitraB2BController extends Controller
 
         $isServiceOrLab = $this->isServiceOrLabProduct($item);
         $unitPrice = (float) $item->price_b2b;
-        $defaultAutoShipping = 250000.0;
+        $defaultAutoShipping = $initialQty >= 10 ? 450000.0 : ($initialQty >= 5 ? 350000.0 : 250000.0);
+        $effectiveInitialShipping = $isApprovedNego
+            ? (float) $shippingNegotiation['adjusted_shipping']
+            : $defaultAutoShipping;
+
         $taxBreakdown = $this->calculateCommercialTaxBreakdown(
             $unitPrice * $initialQty,
-            $defaultAutoShipping,
+            $effectiveInitialShipping,
             0.0,
             $isServiceOrLab
         );
@@ -354,6 +365,7 @@ class MitraB2BController extends Controller
             'initialMode' => $initialMode,
             'isServiceOrLab' => $isServiceOrLab,
             'defaultAutoShipping' => $defaultAutoShipping,
+            'shippingNegotiation' => $shippingNegotiation,
             'taxBreakdown' => $taxBreakdown,
             'activeOrder' => $activeOrder,
             'activeFinancials' => $activeFinancials,
@@ -364,7 +376,7 @@ class MitraB2BController extends Controller
     }
 
     /**
-     * Proses simpan pesanan Ready Stock B2B (Jalur Otomatis maupun Jalur Manual/Nego Ongkir) ke orders, order_items, dan invoices.
+     * Proses simpan pesanan Ready Stock B2B (Jalur Otomatis maupun Jalur Manual/Nego Ongkir yang telah di-ACC Admin RTPU).
      */
     public function storeReadyStock(Request $request, string $product): RedirectResponse|JsonResponse
     {
@@ -403,19 +415,29 @@ class MitraB2BController extends Controller
         ]);
 
         $qty = (int) $validated['quantity'];
-        $shippingMode = $validated['shipping_mode'];
-        $courierOption = $validated['courier_option'];
+        $requestedShippingMode = $validated['shipping_mode'];
         $rawPaymentMethod = $validated['payment_method'] ?? 'va_mandiri_blu';
         $paymentMethod = $rawPaymentMethod === 'qris' ? 'qris' : 'va_mandiri_blu';
 
-        if ($courierOption === 'ambil_mandiri') {
-            $shippingCost = 0.0;
-            $courierLabel = 'Ambil Mandiri di Gedung RTPU PNJ Depok (Rp 0)';
-        } elseif ($shippingMode === 'manual') {
-            $shippingCost = round((float) ($validated['shipping_cost'] ?? 450000), 2);
-            $courierLabel = 'Kargo Rekanan Manual (Penyesuaian Admin RTPU)';
+        // Validasi server-side: tarif manual / ambil mandiri HANYA boleh diterapkan jika sudah di-ACC resmi Admin RTPU
+        $approvedThread = $this->findCheckoutShippingNegotiation($mitra, (int) $item->id);
+        $approvedNego = $this->formatCheckoutNegotiationPayload($approvedThread);
+        $hasValidApproval = $approvedNego !== null
+            && ($approvedNego['approval_status'] ?? '') === 'approved'
+            && $approvedNego['adjusted_shipping'] !== null;
+
+        $negoRefFinal = '';
+        if ($requestedShippingMode === 'manual' && $hasValidApproval) {
+            $shippingMode = 'manual';
+            $courierOption = $approvedNego['courier_option'];
+            $shippingCost = round((float) $approvedNego['adjusted_shipping'], 2);
+            $negoRefFinal = (string) ($approvedNego['ref_code'] ?? '');
+            $courierLabel = $courierOption === 'ambil_mandiri'
+                ? 'Ambil Mandiri di Gedung RTPU PNJ Depok (Rp 0 — ACC Admin RTPU)'
+                : 'Kargo Rekanan Manual (ACC Resmi Admin RTPU)';
         } else {
-            // Simulasi tarif kurir standar berjenjang berdasarkan jumlah unit
+            $shippingMode = 'otomatis';
+            $courierOption = 'kurir_standar';
             $shippingCost = $qty >= 10 ? 450000.0 : ($qty >= 5 ? 350000.0 : 250000.0);
             $courierLabel = 'Simulasi Tarif Kurir Standar / Ekspedisi Rekanan';
         }
@@ -429,7 +451,7 @@ class MitraB2BController extends Controller
             '[JALUR_PENGIRIMAN: ' . strtoupper($shippingMode) . ' | ' . $courierLabel . ']',
             '[PIC_PENERIMA: ' . $validated['pic_name'] . ' (' . $validated['pic_phone'] . ' / ' . $validated['pic_email'] . ')]',
             ! empty($validated['drop_point']) ? '[DROP_POINT: ' . trim($validated['drop_point']) . ']' : null,
-            ! empty($validated['nego_reference']) ? '[NOTA_NEGO: ' . trim($validated['nego_reference']) . ']' : null,
+            $negoRefFinal !== '' ? '[NOTA_NEGO: ' . $negoRefFinal . ']' : null,
             ! empty($validated['notes']) ? trim($validated['notes']) : null,
         ]);
 
@@ -475,7 +497,7 @@ class MitraB2BController extends Controller
             }
 
             Invoice::create([
-                'invoice_number' => $this->generateInvoiceNumber($createdOrder),
+                'invoice_number' => $this->generateUniqueInvoiceNumber($createdOrder),
                 'order_id' => $createdOrder->id,
                 'dpp' => $dpp,
                 'discount_b2b' => 0,
@@ -1522,9 +1544,14 @@ class MitraB2BController extends Controller
         return "{$prefix}-{$datePart}-{$seq}{$rand}";
     }
 
+    protected function generateUniqueInvoiceNumber(?Order $order = null): string
+    {
+        return Invoice::generateUniqueInvoiceNumber($order, 'INV-PNJ');
+    }
+
     protected function generateInvoiceNumber(Order $order): string
     {
-        return 'INV-PNJ-' . now()->format('Ymd') . '-' . str_pad((string) $order->id, 4, '0', STR_PAD_LEFT);
+        return $this->generateUniqueInvoiceNumber($order);
     }
 
     protected function generateVaNumber(Order $order): string
@@ -2232,6 +2259,16 @@ class MitraB2BController extends Controller
         return storage_path('app/private/rtpu_b2b_threads_v2.json');
     }
 
+    protected function rtpuThreadsLockPath(): string
+    {
+        return storage_path('app/private/rtpu_b2b_threads_v2.lock');
+    }
+
+    protected function rtpuDeletedThreadsFilePath(): string
+    {
+        return storage_path('app/private/rtpu_b2b_deleted_threads_v2.json');
+    }
+
     protected function rtpuNegoLogsFilePath(): string
     {
         return storage_path('app/private/rtpu_b2b_nego_logs_v2.json');
@@ -2267,6 +2304,122 @@ class MitraB2BController extends Controller
         if ($encoded !== false) {
             @file_put_contents($path, $encoded, LOCK_EX);
         }
+    }
+
+    /**
+     * Kunci eksklusif (LOCK_EX) untuk siklus baca-deduplikasi-tulis pada file JSON thread bersama.
+     */
+    protected function withRtpuThreadsLock(callable $callback): mixed
+    {
+        $lockPath = $this->rtpuThreadsLockPath();
+        $directory = dirname($lockPath);
+        if (! is_dir($directory)) {
+            @mkdir($directory, 0775, true);
+        }
+
+        $handle = @fopen($lockPath, 'c+');
+        if (! $handle) {
+            return $callback();
+        }
+
+        try {
+            @flock($handle, LOCK_EX);
+
+            return $callback();
+        } finally {
+            @flock($handle, LOCK_UN);
+            @fclose($handle);
+        }
+    }
+
+    protected function getDeletedThreadIds(): array
+    {
+        $deleted = $this->readSharedJsonFile($this->rtpuDeletedThreadsFilePath());
+
+        return is_array($deleted) ? array_values(array_filter($deleted, 'is_string')) : [];
+    }
+
+    /**
+     * Deduplikasi 5 detik + idempotency `client_msg_id` pada pesan dalam thread.
+     */
+    protected function isDuplicateThreadMessage(
+        array $thread,
+        string $type,
+        string $sender,
+        string $body,
+        ?string $clientMsgId
+    ): bool {
+        $messages = $thread['messages'] ?? [];
+        if (! is_array($messages) || empty($messages)) {
+            return false;
+        }
+
+        $cleanClientId = trim((string) ($clientMsgId ?? ''));
+        if ($cleanClientId !== '') {
+            foreach ($messages as $m) {
+                if (isset($m['client_msg_id']) && (string) $m['client_msg_id'] === $cleanClientId) {
+                    return true;
+                }
+            }
+        }
+
+        $last = end($messages);
+        if (! is_array($last)) {
+            return false;
+        }
+
+        $sentAt = isset($last['sent_at']) ? (int) $last['sent_at'] : 0;
+        $withinWindow = $sentAt > 0 && (time() - $sentAt) >= 0 && (time() - $sentAt) <= 5;
+        if (! $withinWindow) {
+            return false;
+        }
+
+        return ($last['type'] ?? '') === $type
+            && ($last['sender'] ?? '') === $sender
+            && trim((string) ($last['body'] ?? '')) === trim($body);
+    }
+
+    /**
+     * Deduplikasi 5 detik + idempotency `client_msg_id` untuk pembuatan thread diskusi baru.
+     */
+    protected function findDuplicateCreatedThread(
+        array $allThreads,
+        string $companyName,
+        string $subject,
+        string $body,
+        ?string $clientMsgId
+    ): ?string {
+        $cleanClientId = trim((string) ($clientMsgId ?? ''));
+        $nowTs = time();
+
+        foreach ($allThreads as $tid => $t) {
+            if ($cleanClientId !== '') {
+                if (($t['created_client_msg_id'] ?? '') === $cleanClientId) {
+                    return (string) $tid;
+                }
+                foreach ($t['messages'] ?? [] as $m) {
+                    if (isset($m['client_msg_id']) && (string) $m['client_msg_id'] === $cleanClientId) {
+                        return (string) $tid;
+                    }
+                }
+            }
+
+            $createdAtTs = isset($t['created_at_ts']) ? (int) $t['created_at_ts'] : 0;
+            $firstMsg = $t['messages'][0] ?? null;
+            $firstSentAt = is_array($firstMsg) && isset($firstMsg['sent_at']) ? (int) $firstMsg['sent_at'] : $createdAtTs;
+
+            if ($firstSentAt > 0 && ($nowTs - $firstSentAt) >= 0 && ($nowTs - $firstSentAt) <= 5) {
+                if (
+                    Str::lower(trim((string) ($t['company'] ?? ''))) === Str::lower(trim($companyName))
+                    && trim((string) ($t['product_summary'] ?? '')) === trim($subject)
+                    && trim((string) ($firstMsg['body'] ?? '')) === trim($body)
+                ) {
+                    return (string) $tid;
+                }
+            }
+        }
+
+        return null;
     }
 
     protected function saveSyncedRtpuThreads(array $threads): void
@@ -2450,10 +2603,12 @@ class MitraB2BController extends Controller
         $threads = $this->readSharedJsonFile($this->rtpuThreadsFilePath());
         $dirty = false;
 
-        if (! is_array($threads) || empty($threads)) {
+        if ($threads === null) {
             $threads = $this->defaultSyncedRtpuThreads();
             $dirty = true;
         }
+
+        $deletedThreadIds = $this->getDeletedThreadIds();
 
         // Pastikan seluruh pesanan nyata milik Mitra login juga memiliki thread sinkron di `rtpu_b2b_threads_v2.json`
         $companyName = $mitra->company_name ?: 'PT Inovasi Teknologi Nusantara';
@@ -2475,6 +2630,9 @@ class MitraB2BController extends Controller
 
             foreach ($mitraOrders as $ord) {
                 $tid = 'ord-' . $ord->id;
+                if (in_array($tid, $deletedThreadIds, true)) {
+                    continue;
+                }
                 if (isset($threads[$tid])) {
                     if (($threads[$tid]['order_id'] ?? null) !== $ord->id || ($threads[$tid]['order_type'] ?? null) !== $ord->order_type) {
                         $threads[$tid]['order_id'] = $ord->id;
@@ -2584,12 +2742,15 @@ class MitraB2BController extends Controller
                 $t['original_expedition'] = 'Simulasi Tarif Kurir Standar / Pengiriman Reguler';
             }
 
-            // Tentukan kategori tab tampilan Mitra
+            // Tentukan kategori tab tampilan Mitra & status Selesai
             $orderType = $t['order_type'] ?? null;
+            $isResolved = ($t['status'] ?? '') === 'selesai';
+            $t['is_resolved'] = $isResolved;
+
             if ($orderType === 'lab_reservation') {
                 $t['mitra_category'] = 'lab';
                 $t['mitra_category_label'] = 'Reservasi Lab';
-            } elseif (($t['status'] ?? '') === 'nego_ongkir') {
+            } elseif (($t['status'] ?? '') === 'nego_ongkir' || ($t['source'] ?? '') === 'checkout_ready_stock') {
                 $t['mitra_category'] = 'nego_ongkir';
                 $t['mitra_category_label'] = 'Nego Ongkir';
             } else {
@@ -2602,6 +2763,9 @@ class MitraB2BController extends Controller
                     ? route('b2b.reservasi.detail', $tOrderId)
                     : route('b2b.pesanan.detail', $tOrderId);
                 $t['detail_label'] = $orderType === 'lab_reservation' ? 'Lacak & QR Pass' : 'Detail Pesanan';
+            } elseif (! empty($t['product_id']) && ($t['source'] ?? '') === 'checkout_ready_stock') {
+                $t['detail_url'] = route('b2b.checkout.ready-stock', (int) $t['product_id']);
+                $t['detail_label'] = 'Kembali ke Checkout';
             } else {
                 $t['detail_url'] = route('b2b.pesanan.index');
                 $t['detail_label'] = 'Lihat Daftar Pesanan';
@@ -2614,7 +2778,297 @@ class MitraB2BController extends Controller
     }
 
     /**
-     * Hitung jumlah thread aktif untuk badge sidebar Inbox.
+     * Cari thread negosiasi ongkir Checkout Ready Stock terbaru milik Mitra untuk produk tertentu.
+     */
+    protected function findCheckoutShippingNegotiation(PortalUser $mitra, int $productId): ?array
+    {
+        $allThreads = $this->readSharedJsonFile($this->rtpuThreadsFilePath());
+        if (! is_array($allThreads) || empty($allThreads)) {
+            return null;
+        }
+
+        $companyLower = Str::lower(trim((string) ($mitra->company_name ?: 'PT Inovasi Teknologi Nusantara')));
+        $mitraPrefix = 'nego-rs-p' . $productId . '-u' . ($mitra->id ?: 'demo');
+
+        foreach ($allThreads as $tid => $t) {
+            $tProductId = isset($t['product_id']) ? (int) $t['product_id'] : 0;
+            if ($tProductId !== $productId) {
+                continue;
+            }
+
+            $tCompany = Str::lower(trim((string) ($t['company'] ?? '')));
+            $isOwner = ($tCompany !== '' && $tCompany === $companyLower)
+                || str_starts_with((string) $tid, $mitraPrefix);
+
+            if (! $isOwner) {
+                continue;
+            }
+
+            if (! empty($t['approval_status']) || ($t['source'] ?? '') === 'checkout_ready_stock') {
+                return $t;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Format payload status negosiasi ongkir Checkout Ready Stock untuk tampilan Blade & endpoint JSON Cek Status ACC.
+     */
+    protected function formatCheckoutNegotiationPayload(?array $thread): ?array
+    {
+        if (! is_array($thread)) {
+            return null;
+        }
+
+        $approvalStatus = (string) ($thread['approval_status'] ?? 'pending');
+        if (! in_array($approvalStatus, ['pending', 'approved'], true)) {
+            $approvalStatus = ($thread['adjusted_shipping'] ?? null) !== null ? 'approved' : 'pending';
+        }
+
+        $adjusted = isset($thread['adjusted_shipping']) && $thread['adjusted_shipping'] !== null
+            ? (float) $thread['adjusted_shipping']
+            : null;
+        $selectedExp = (string) ($thread['selected_expedition'] ?? 'Kargo Rekanan / Ekspedisi Pihak Ketiga');
+        $isSelfPickup = ($thread['approved_expedition_option'] ?? '') === 'ambil_mandiri'
+            || str_contains(Str::lower($selectedExp), 'ambil mandiri')
+            || ($approvalStatus === 'approved' && $adjusted !== null && $adjusted <= 0.0);
+
+        $courierOption = $approvalStatus === 'approved'
+            ? ($isSelfPickup ? 'ambil_mandiri' : 'kargo_rekanan')
+            : (string) ($thread['proposed_courier_option'] ?? 'kargo_rekanan');
+
+        $messages = array_slice($thread['messages'] ?? [], -6);
+
+        return [
+            'thread_id' => (string) ($thread['id'] ?? ''),
+            'order_code' => (string) ($thread['order_code'] ?? ''),
+            'approval_status' => $approvalStatus,
+            'thread_status' => (string) ($thread['status'] ?? 'nego_ongkir'),
+            'adjusted_shipping' => $adjusted,
+            'proposed_shipping' => isset($thread['proposed_shipping']) && $thread['proposed_shipping'] !== null
+                ? (float) $thread['proposed_shipping']
+                : null,
+            'proposed_courier_option' => (string) ($thread['proposed_courier_option'] ?? 'kargo_rekanan'),
+            'proposed_notes' => (string) ($thread['proposed_notes'] ?? ''),
+            'courier_option' => $courierOption,
+            'expedition_label' => $isSelfPickup
+                ? 'Ambil Mandiri — Gedung RTPU PNJ Depok (Rp 0)'
+                : 'Kargo Rekanan / Ekspedisi Pihak Ketiga',
+            'ref_code' => (string) ($thread['approved_ref_code'] ?? ''),
+            'approved_note' => (string) ($thread['approved_note'] ?? ''),
+            'approved_at_label' => (string) ($thread['approved_at_label'] ?? ''),
+            'inbox_url' => route('b2b.inbox.index', ['thread' => (string) ($thread['id'] ?? '')]),
+            'messages' => $messages,
+        ];
+    }
+
+    /**
+     * Ajukan Penyesuaian Tarif Ongkir dari widget Checkout Ready Stock ke Admin RTPU (POST/AJAX -> rtpu_b2b_threads_v2.json).
+     */
+    public function submitShippingNegotiation(Request $request, string $product): JsonResponse
+    {
+        $mitra = $this->resolveMitraUser();
+        $item = $this->resolvePublishedProduct($product, 'ready_stock');
+
+        $validated = $request->validate([
+            'courier_option' => ['required', Rule::in(['kargo_rekanan', 'ambil_mandiri'])],
+            'proposed_cost' => ['nullable', 'numeric', 'min:0', 'max:50000000'],
+            'proposed_courier' => ['nullable', 'string', 'max:120'],
+            'notes' => ['nullable', 'string', 'max:500'],
+            'quantity' => ['nullable', 'integer', 'min:1', 'max:' . max(1, (int) $item->stock)],
+            'destination' => ['nullable', 'string', 'max:500'],
+            'client_msg_id' => ['nullable', 'string', 'max:120'],
+        ], [
+            'courier_option.required' => 'Pilih opsi penyesuaian tarif (Kargo Rekanan Manual atau Ambil Mandiri Rp 0).',
+            'proposed_cost.numeric' => 'Usulan nominal ongkir harus berupa angka yang valid.',
+        ]);
+
+        $courierOption = $validated['courier_option'];
+        $isSelfPickup = $courierOption === 'ambil_mandiri';
+        if (! $isSelfPickup && ($validated['proposed_cost'] === null || $validated['proposed_cost'] === '')) {
+            return response()->json([
+                'message' => 'Masukkan usulan nominal ongkir Kargo Rekanan Manual terlebih dahulu.',
+            ], 422);
+        }
+
+        $qty = max(1, (int) ($validated['quantity'] ?? 1));
+        $autoRate = $qty >= 10 ? 450000.0 : ($qty >= 5 ? 350000.0 : 250000.0);
+        $proposedCost = $isSelfPickup ? 0.0 : round((float) $validated['proposed_cost'], 2);
+        $courierName = trim((string) ($validated['proposed_courier'] ?? ''));
+        $notes = trim((string) ($validated['notes'] ?? ''));
+        $destination = trim((string) ($validated['destination'] ?? '')) ?: ($mitra->address ?: 'Alamat Perusahaan Mitra');
+        $clientMsgId = trim((string) ($validated['client_msg_id'] ?? ''));
+
+        $companyName = $mitra->company_name ?: 'PT Inovasi Teknologi Nusantara';
+        $picName = $mitra->name ?: 'Budi Santoso';
+        $initials = collect(preg_split('/\s+/', trim($companyName)))
+            ->filter(fn ($w) => ! in_array(strtoupper($w), ['PT', 'CV', 'UD', 'TBK']))
+            ->take(3)
+            ->map(fn ($w) => mb_strtoupper(mb_substr($w, 0, 1)))
+            ->implode('') ?: 'MTR';
+
+        $senderLabel = $picName . ' (' . $companyName . ')';
+        $optionDesc = $isSelfPickup
+            ? 'Ambil Mandiri di Gedung RTPU PNJ Depok (Rp 0)'
+            : ('Kargo Rekanan Manual' . ($courierName !== '' ? ' — ' . $courierName : '') . ' (Usulan: Rp ' . number_format($proposedCost, 0, ',', '.') . ')');
+
+        $messageBody = 'Pengajuan penyesuaian tarif ongkir Checkout Ready Stock untuk ' . $item->name . ' (' . $qty . ' Unit). '
+            . 'Opsi diajukan: ' . $optionDesc . '.'
+            . ($notes !== '' ? ' Catatan Mitra: ' . $notes : '');
+
+        $threadPayload = $this->withRtpuThreadsLock(function () use (
+            $mitra,
+            $item,
+            $qty,
+            $autoRate,
+            $courierOption,
+            $isSelfPickup,
+            $proposedCost,
+            $notes,
+            $destination,
+            $clientMsgId,
+            $companyName,
+            $picName,
+            $initials,
+            $senderLabel,
+            $messageBody
+        ) {
+            $allThreads = $this->loadSyncedRtpuThreads($mitra);
+            $existing = $this->findCheckoutShippingNegotiation($mitra, (int) $item->id);
+            $tid = $existing ? (string) $existing['id'] : ('nego-rs-p' . $item->id . '-u' . ($mitra->id ?: 'demo'));
+
+            if (isset($allThreads[$tid]) && $this->isDuplicateThreadMessage($allThreads[$tid], 'mitra', $senderLabel, $messageBody, $clientMsgId)) {
+                return $allThreads[$tid];
+            }
+
+            $newMessage = [
+                'type' => 'mitra',
+                'sender' => $senderLabel,
+                'time' => now()->format('H:i') . ' WIB',
+                'sent_at' => time(),
+                'client_msg_id' => $clientMsgId !== '' ? $clientMsgId : (string) Str::uuid(),
+                'body' => $messageBody,
+            ];
+
+            if (isset($allThreads[$tid])) {
+                $allThreads[$tid]['messages'][] = $newMessage;
+                $allThreads[$tid]['status'] = 'nego_ongkir';
+                $allThreads[$tid]['approval_status'] = 'pending';
+                $allThreads[$tid]['adjusted_shipping'] = null;
+                $allThreads[$tid]['approved_ref_code'] = null;
+                $allThreads[$tid]['approved_at'] = null;
+                $allThreads[$tid]['approved_at_label'] = null;
+                $allThreads[$tid]['approved_note'] = null;
+                $allThreads[$tid]['proposed_courier_option'] = $courierOption;
+                $allThreads[$tid]['proposed_shipping'] = $proposedCost;
+                $allThreads[$tid]['proposed_notes'] = $notes;
+                $allThreads[$tid]['product_id'] = (int) $item->id;
+                $allThreads[$tid]['product_code'] = $item->code;
+                $allThreads[$tid]['product_name'] = $item->name;
+                $allThreads[$tid]['product_summary'] = $item->name . ' (' . $qty . ' Unit — Checkout Ready Stock)';
+                $allThreads[$tid]['weight_kg'] = max(10, $qty * 8);
+                $allThreads[$tid]['destination'] = $destination;
+                $allThreads[$tid]['original_shipping'] = $autoRate;
+                $allThreads[$tid]['selected_expedition'] = $isSelfPickup
+                    ? 'Ambil Mandiri (Self Pick-Up di Gedung RTPU PNJ Depok)'
+                    : 'Kargo Rekanan / Ekspedisi Pihak Ketiga';
+                $allThreads[$tid]['last_message'] = $picName . ': "' . Str::limit($messageBody, 70) . '"';
+                $allThreads[$tid]['time_label'] = 'Baru saja';
+                unset($allThreads[$tid]['resolved_at'], $allThreads[$tid]['resolved_at_label'], $allThreads[$tid]['resolved_by']);
+
+                $updatedThread = $allThreads[$tid];
+                unset($allThreads[$tid]);
+                $allThreads = [$tid => $updatedThread] + $allThreads;
+            } else {
+                $updatedThread = [
+                    'id' => $tid,
+                    'source' => 'checkout_ready_stock',
+                    'product_id' => (int) $item->id,
+                    'product_code' => $item->code,
+                    'product_name' => $item->name,
+                    'order_id' => null,
+                    'order_type' => 'ready_stock',
+                    'initials' => $initials,
+                    'company' => $companyName,
+                    'pic' => $picName,
+                    'phone' => $mitra->phone ?: '0812-9876-5432',
+                    'order_code' => '#NEGO-RS-' . $item->code,
+                    'status' => 'nego_ongkir',
+                    'approval_status' => 'pending',
+                    'proposed_courier_option' => $courierOption,
+                    'proposed_shipping' => $proposedCost,
+                    'proposed_notes' => $notes,
+                    'product_summary' => $item->name . ' (' . $qty . ' Unit — Checkout Ready Stock)',
+                    'weight_kg' => max(10, $qty * 8),
+                    'destination' => $destination,
+                    'original_shipping' => $autoRate,
+                    'original_expedition' => 'Simulasi Tarif Kurir Standar / Ekspedisi Rekanan',
+                    'adjusted_shipping' => null,
+                    'approved_ref_code' => null,
+                    'approved_at' => null,
+                    'approved_at_label' => null,
+                    'approved_note' => null,
+                    'selected_expedition' => $isSelfPickup
+                        ? 'Ambil Mandiri (Self Pick-Up di Gedung RTPU PNJ Depok)'
+                        : 'Kargo Rekanan / Ekspedisi Pihak Ketiga',
+                    'last_message' => $picName . ': "' . Str::limit($messageBody, 70) . '"',
+                    'time_label' => 'Baru saja',
+                    'date_label' => 'Hari ini, ' . now()->locale('id')->translatedFormat('d F Y'),
+                    'created_at_ts' => time(),
+                    'created_client_msg_id' => $clientMsgId !== '' ? $clientMsgId : (string) Str::uuid(),
+                    'messages' => [$newMessage],
+                ];
+                $allThreads = [$tid => $updatedThread] + $allThreads;
+            }
+
+            $this->saveSyncedRtpuThreads($allThreads);
+
+            return $updatedThread;
+        });
+
+        return response()->json([
+            'ok' => true,
+            'message' => 'Pengajuan penyesuaian tarif telah dikirim ke Pusat Pesan Admin RTPU. Ongkir checkout akan diperbarui otomatis setelah disetujui (ACC) oleh Admin RTPU.',
+            'negotiation' => $this->formatCheckoutNegotiationPayload($threadPayload),
+        ]);
+    }
+
+    /**
+     * Cek Status ACC Penyesuaian Tarif Ongkir Checkout Ready Stock dari Admin RTPU (GET/AJAX).
+     */
+    public function checkShippingNegotiationStatus(Request $request, string $product): JsonResponse
+    {
+        $mitra = $this->resolveMitraUser();
+        $item = $this->resolvePublishedProduct($product, 'ready_stock');
+        $thread = $this->findCheckoutShippingNegotiation($mitra, (int) $item->id);
+        $negotiation = $this->formatCheckoutNegotiationPayload($thread);
+
+        if ($negotiation === null) {
+            return response()->json([
+                'ok' => true,
+                'found' => false,
+                'approval_status' => 'none',
+                'message' => 'Belum ada pengajuan penyesuaian ongkir untuk produk ini.',
+                'negotiation' => null,
+            ]);
+        }
+
+        $isApproved = ($negotiation['approval_status'] ?? '') === 'approved';
+
+        return response()->json([
+            'ok' => true,
+            'found' => true,
+            'approval_status' => $negotiation['approval_status'],
+            'message' => $isApproved
+                ? 'Admin RTPU telah menyetujui (ACC) tarif ongkir sebesar Rp ' . number_format((float) $negotiation['adjusted_shipping'], 0, ',', '.') . ' (' . $negotiation['expedition_label'] . '). Tarif resmi telah diterapkan ke rincian checkout.'
+                : 'Pengajuan masih berstatus Menunggu ACC Admin RTPU. Ongkir checkout tetap menggunakan tarif standar hingga disetujui.',
+            'negotiation' => $negotiation,
+        ]);
+    }
+
+    /**
+     * Hitung jumlah thread aktif untuk badge sidebar Inbox (tidak menghitung thread Selesai).
      */
     public function getMitraInboxCount(?PortalUser $mitra = null): int
     {
@@ -2635,24 +3089,40 @@ class MitraB2BController extends Controller
         $mitraThreads = $this->filterMitraOwnedThreads($allThreads, $mitra);
 
         $activeCategory = trim((string) $request->query('kategori', 'semua'));
-        if (! in_array($activeCategory, ['semua', 'nego_ongkir', 'pesanan', 'lab'], true)) {
+        if (! in_array($activeCategory, ['semua', 'nego_ongkir', 'pesanan', 'lab', 'selesai'], true)) {
             $activeCategory = 'semua';
         }
 
         $search = trim((string) $request->query('q', ''));
         $requestedThread = trim((string) $request->query('thread', ''));
 
+        $activeOnly = array_filter($mitraThreads, fn (array $t) => ! ($t['is_resolved'] ?? false));
+        $resolvedOnly = array_filter($mitraThreads, fn (array $t) => (bool) ($t['is_resolved'] ?? false));
+
         $counts = [
-            'semua' => count($mitraThreads),
-            'nego_ongkir' => count(array_filter($mitraThreads, fn (array $t) => $t['mitra_category'] === 'nego_ongkir')),
-            'pesanan' => count(array_filter($mitraThreads, fn (array $t) => $t['mitra_category'] === 'pesanan')),
-            'lab' => count(array_filter($mitraThreads, fn (array $t) => $t['mitra_category'] === 'lab')),
+            'semua' => count($activeOnly),
+            'nego_ongkir' => count(array_filter($activeOnly, fn (array $t) => $t['mitra_category'] === 'nego_ongkir')),
+            'pesanan' => count(array_filter($activeOnly, fn (array $t) => $t['mitra_category'] === 'pesanan')),
+            'lab' => count(array_filter($activeOnly, fn (array $t) => $t['mitra_category'] === 'lab')),
+            'selesai' => count($resolvedOnly),
         ];
 
         $filteredThreads = array_filter($mitraThreads, function (array $t) use ($activeCategory, $search) {
-            if ($activeCategory !== 'semua' && $t['mitra_category'] !== $activeCategory) {
-                return false;
+            $isResolved = (bool) ($t['is_resolved'] ?? false);
+            if ($activeCategory === 'selesai') {
+                if (! $isResolved) {
+                    return false;
+                }
+            } elseif ($activeCategory === 'semua') {
+                if ($isResolved) {
+                    return false;
+                }
+            } else {
+                if ($isResolved || $t['mitra_category'] !== $activeCategory) {
+                    return false;
+                }
             }
+
             if ($search !== '') {
                 $hay = Str::lower(implode(' ', [
                     $t['product_summary'] ?? '',
@@ -2670,7 +3140,7 @@ class MitraB2BController extends Controller
 
         $activeThreadId = ($requestedThread !== '' && isset($mitraThreads[$requestedThread]))
             ? $requestedThread
-            : (array_key_first($filteredThreads) ?? array_key_first($mitraThreads));
+            : array_key_first($filteredThreads);
         $activeThread = $activeThreadId ? ($mitraThreads[$activeThreadId] ?? null) : null;
 
         $mitraOrders = $mitra->id > 0
@@ -2695,42 +3165,34 @@ class MitraB2BController extends Controller
     }
 
     /**
-     * Kirim pesan balasan &/atau usulan negosiasi pengiriman Mitra ke Admin RTPU (sinkron dua arah).
+     * Kirim pesan balasan &/atau usulan negosiasi pengiriman Mitra ke Admin RTPU (LOCK_EX + deduplikasi 5 detik).
      */
     public function inboxSend(Request $request): RedirectResponse
     {
         $mitra = $this->resolveMitraUser();
 
         $validated = $request->validate([
-            'thread_id' => ['required', 'string', 'max:80'],
+            'thread_id' => ['required', 'string', 'max:120'],
             'message' => ['required', 'string', 'min:2', 'max:1500'],
             'shipping_proposal' => ['nullable', Rule::in(['none', 'manual_kargo', 'ambil_mandiri'])],
             'proposed_courier' => ['nullable', 'string', 'max:120'],
             'proposed_cost' => ['nullable', 'numeric', 'min:0', 'max:100000000'],
+            'client_msg_id' => ['nullable', 'string', 'max:120'],
         ], [
             'message.required' => 'Pesan tidak boleh kosong.',
             'message.min' => 'Pesan minimal 2 karakter.',
         ]);
 
-        $allThreads = $this->loadSyncedRtpuThreads($mitra);
-        $ownedThreads = $this->filterMitraOwnedThreads($allThreads, $mitra);
         $threadId = $validated['thread_id'];
-
-        if (! isset($ownedThreads[$threadId]) || ! isset($allThreads[$threadId])) {
-            return redirect()
-                ->route('b2b.inbox.index')
-                ->with('error', 'Percakapan tidak ditemukan atau bukan milik perusahaan Anda.');
-        }
-
         $companyName = $mitra->company_name ?: 'PT Inovasi Teknologi Nusantara';
         $picName = $mitra->name ?: 'Budi Santoso';
+        $senderLabel = $picName . ' (' . $companyName . ')';
         $body = trim($validated['message']);
         $proposal = $validated['shipping_proposal'] ?? 'none';
+        $clientMsgId = trim((string) ($validated['client_msg_id'] ?? ''));
 
         if ($proposal === 'ambil_mandiri') {
             $body .= ' [USULAN PENGIRIMAN: Ambil Mandiri di Gedung RTPU PNJ Depok — Rp 0]';
-            $allThreads[$threadId]['status'] = 'nego_ongkir';
-            $allThreads[$threadId]['selected_expedition'] = 'Ambil Mandiri (Self Pick-Up di Gedung RTPU PNJ Depok)';
         } elseif ($proposal === 'manual_kargo') {
             $courierText = trim((string) ($validated['proposed_courier'] ?? '')) ?: 'Kargo Rekanan Pilihan Mitra';
             $costNum = isset($validated['proposed_cost']) && $validated['proposed_cost'] !== ''
@@ -2738,28 +3200,87 @@ class MitraB2BController extends Controller
                 : null;
             $costText = $costNum !== null ? ' (Usulan Tarif: Rp ' . number_format($costNum, 0, ',', '.') . ')' : '';
             $body .= ' [USULAN PENGIRIMAN: Kargo Rekanan / Ongkir Manual — ' . $courierText . $costText . ']';
-            $allThreads[$threadId]['status'] = 'nego_ongkir';
-            $allThreads[$threadId]['selected_expedition'] = 'Kargo Rekanan / Ekspedisi Pihak Ketiga';
         }
 
-        $allThreads[$threadId]['messages'][] = [
-            'type' => 'mitra',
-            'sender' => $picName . ' (' . $companyName . ')',
-            'time' => now()->format('H:i') . ' WIB',
-            'body' => $body,
-        ];
-        $allThreads[$threadId]['last_message'] = $picName . ': "' . Str::limit($body, 70) . '"';
-        $allThreads[$threadId]['time_label'] = 'Baru saja';
+        $result = $this->withRtpuThreadsLock(function () use (
+            $mitra,
+            $threadId,
+            $senderLabel,
+            $picName,
+            $body,
+            $proposal,
+            $validated,
+            $clientMsgId
+        ) {
+            $allThreads = $this->loadSyncedRtpuThreads($mitra);
+            $ownedThreads = $this->filterMitraOwnedThreads($allThreads, $mitra);
 
-        $updatedThread = $allThreads[$threadId];
-        unset($allThreads[$threadId]);
-        $allThreads = [$threadId => $updatedThread] + $allThreads;
+            if (! isset($ownedThreads[$threadId]) || ! isset($allThreads[$threadId])) {
+                return ['status' => 'not_found'];
+            }
 
-        $this->saveSyncedRtpuThreads($allThreads);
+            if ($this->isDuplicateThreadMessage($allThreads[$threadId], 'mitra', $senderLabel, $body, $clientMsgId)) {
+                return [
+                    'status' => 'duplicate',
+                    'linked_order_id' => 0,
+                ];
+            }
+
+            if ($proposal === 'ambil_mandiri') {
+                $allThreads[$threadId]['status'] = 'nego_ongkir';
+                $allThreads[$threadId]['approval_status'] = 'pending';
+                $allThreads[$threadId]['proposed_courier_option'] = 'ambil_mandiri';
+                $allThreads[$threadId]['proposed_shipping'] = 0.0;
+                $allThreads[$threadId]['selected_expedition'] = 'Ambil Mandiri (Self Pick-Up di Gedung RTPU PNJ Depok)';
+            } elseif ($proposal === 'manual_kargo') {
+                $allThreads[$threadId]['status'] = 'nego_ongkir';
+                $allThreads[$threadId]['approval_status'] = 'pending';
+                $allThreads[$threadId]['proposed_courier_option'] = 'kargo_rekanan';
+                if (isset($validated['proposed_cost']) && $validated['proposed_cost'] !== '') {
+                    $allThreads[$threadId]['proposed_shipping'] = (float) $validated['proposed_cost'];
+                }
+                $allThreads[$threadId]['selected_expedition'] = 'Kargo Rekanan / Ekspedisi Pihak Ketiga';
+            } elseif (($allThreads[$threadId]['status'] ?? '') === 'selesai') {
+                // Jika Mitra mengirim pesan baru pada thread yang sudah selesai, buka kembali secara otomatis
+                $allThreads[$threadId]['status'] = ($allThreads[$threadId]['previous_status'] ?? 'tarif_disesuaikan') !== 'selesai'
+                    ? ($allThreads[$threadId]['previous_status'] ?? 'tarif_disesuaikan')
+                    : 'tarif_disesuaikan';
+            }
+
+            unset($allThreads[$threadId]['resolved_at'], $allThreads[$threadId]['resolved_at_label'], $allThreads[$threadId]['resolved_by']);
+
+            $allThreads[$threadId]['messages'][] = [
+                'type' => 'mitra',
+                'sender' => $senderLabel,
+                'time' => now()->format('H:i') . ' WIB',
+                'sent_at' => time(),
+                'client_msg_id' => $clientMsgId !== '' ? $clientMsgId : (string) Str::uuid(),
+                'body' => $body,
+            ];
+            $allThreads[$threadId]['last_message'] = $picName . ': "' . Str::limit($body, 70) . '"';
+            $allThreads[$threadId]['time_label'] = 'Baru saja';
+
+            $updatedThread = $allThreads[$threadId];
+            unset($allThreads[$threadId]);
+            $allThreads = [$threadId => $updatedThread] + $allThreads;
+
+            $this->saveSyncedRtpuThreads($allThreads);
+
+            return [
+                'status' => 'saved',
+                'linked_order_id' => isset($updatedThread['order_id']) ? (int) $updatedThread['order_id'] : 0,
+            ];
+        });
+
+        if (($result['status'] ?? '') === 'not_found') {
+            return redirect()
+                ->route('b2b.inbox.index')
+                ->with('error', 'Percakapan tidak ditemukan atau bukan milik perusahaan Anda.');
+        }
 
         // Catat ringkasan koordinasi ke `orders.notes` jika thread terhubung ke pesanan nyata di DB
-        $linkedOrderId = isset($allThreads[$threadId]['order_id']) ? (int) $allThreads[$threadId]['order_id'] : 0;
-        if ($linkedOrderId > 0 && $mitra->id > 0) {
+        $linkedOrderId = (int) ($result['linked_order_id'] ?? 0);
+        if (($result['status'] ?? '') === 'saved' && $linkedOrderId > 0 && $mitra->id > 0) {
             $order = Order::query()
                 ->where('id', $linkedOrderId)
                 ->where('user_id', $mitra->id)
@@ -2780,7 +3301,7 @@ class MitraB2BController extends Controller
     }
 
     /**
-     * Buat thread diskusi baru dari Mitra B2B yang langsung sinkron ke Pusat Pesan Admin RTPU.
+     * Buat thread diskusi baru dari Mitra B2B yang langsung sinkron ke Pusat Pesan Admin RTPU (LOCK_EX + deduplikasi 5 detik).
      */
     public function inboxCreateThread(Request $request): RedirectResponse
     {
@@ -2791,12 +3312,12 @@ class MitraB2BController extends Controller
             'topic_category' => ['required', Rule::in(['nego_ongkir', 'pre_order', 'lab_reservation'])],
             'subject' => ['required', 'string', 'min:4', 'max:160'],
             'message' => ['required', 'string', 'min:5', 'max:1500'],
+            'client_msg_id' => ['nullable', 'string', 'max:120'],
         ], [
             'subject.required' => 'Judul / topik diskusi wajib diisi.',
             'message.required' => 'Isi pesan awal wajib diisi minimal 5 karakter.',
         ]);
 
-        $allThreads = $this->loadSyncedRtpuThreads($mitra);
         $companyName = $mitra->company_name ?: 'PT Inovasi Teknologi Nusantara';
         $picName = $mitra->name ?: 'Budi Santoso';
         $initials = collect(preg_split('/\s+/', trim($companyName)))
@@ -2814,44 +3335,77 @@ class MitraB2BController extends Controller
                 ->first();
         }
 
-        $tid = 'mitra-' . ($mitra->id ?: 'demo') . '-' . now()->format('YmdHis');
+        $subject = trim($validated['subject']);
         $body = trim($validated['message']);
+        $clientMsgId = trim((string) ($validated['client_msg_id'] ?? ''));
         $isNego = $validated['topic_category'] === 'nego_ongkir';
         $isLab = $validated['topic_category'] === 'lab_reservation' || ($linkedOrder?->order_type === 'lab_reservation');
 
-        $newThread = [
-            'id' => $tid,
-            'order_id' => $linkedOrder?->id,
-            'order_type' => $linkedOrder?->order_type ?? ($isLab ? 'lab_reservation' : 'pre_order'),
-            'initials' => $initials,
-            'company' => $companyName,
-            'pic' => $picName,
-            'phone' => $mitra->phone ?: '0812-9876-5432',
-            'order_code' => $linkedOrder ? ('#' . $linkedOrder->order_code) : ('#DISKUSI-' . now()->format('mdHi')),
-            'status' => $isNego ? 'nego_ongkir' : 'tarif_disesuaikan',
-            'product_summary' => trim($validated['subject']),
-            'weight_kg' => $isLab ? 0 : 25,
-            'destination' => $mitra->address ?: 'Alamat Perusahaan Mitra',
-            'original_shipping' => $linkedOrder ? (float) ($linkedOrder->shipping_cost ?? 0) : ($isNego ? 450000 : 0),
-            'original_expedition' => $isLab ? 'Penggunaan Fasilitas Lab PNJ' : 'Tarif Ekspedisi Otomatis',
-            'adjusted_shipping' => null,
-            'selected_expedition' => 'Kargo Rekanan / Ekspedisi Pihak Ketiga',
-            'last_message' => $picName . ': "' . Str::limit($body, 70) . '"',
-            'time_label' => 'Baru saja',
-            'date_label' => 'Hari ini, ' . now()->locale('id')->translatedFormat('d F Y'),
-            'messages' => [
-                [
-                    'type' => 'mitra',
-                    'sender' => $picName . ' (' . $companyName . ')',
-                    'time' => now()->format('H:i') . ' WIB',
-                    'body' => $body,
+        $tid = $this->withRtpuThreadsLock(function () use (
+            $mitra,
+            $companyName,
+            $picName,
+            $initials,
+            $linkedOrder,
+            $subject,
+            $body,
+            $clientMsgId,
+            $isNego,
+            $isLab
+        ) {
+            $allThreads = $this->loadSyncedRtpuThreads($mitra);
+
+            $duplicateTid = $this->findDuplicateCreatedThread($allThreads, $companyName, $subject, $body, $clientMsgId);
+            if ($duplicateTid !== null) {
+                return $duplicateTid;
+            }
+
+            $newTid = 'mitra-' . ($mitra->id ?: 'demo') . '-' . now()->format('YmdHis');
+            if (isset($allThreads[$newTid])) {
+                $newTid .= '-' . Str::lower(Str::random(4));
+            }
+
+            $finalClientId = $clientMsgId !== '' ? $clientMsgId : (string) Str::uuid();
+            $newThread = [
+                'id' => $newTid,
+                'order_id' => $linkedOrder?->id,
+                'order_type' => $linkedOrder?->order_type ?? ($isLab ? 'lab_reservation' : 'pre_order'),
+                'initials' => $initials,
+                'company' => $companyName,
+                'pic' => $picName,
+                'phone' => $mitra->phone ?: '0812-9876-5432',
+                'order_code' => $linkedOrder ? ('#' . $linkedOrder->order_code) : ('#DISKUSI-' . now()->format('mdHi')),
+                'status' => $isNego ? 'nego_ongkir' : 'tarif_disesuaikan',
+                'approval_status' => $isNego ? 'pending' : null,
+                'product_summary' => $subject,
+                'weight_kg' => $isLab ? 0 : 25,
+                'destination' => $mitra->address ?: 'Alamat Perusahaan Mitra',
+                'original_shipping' => $linkedOrder ? (float) ($linkedOrder->shipping_cost ?? 0) : ($isNego ? 450000 : 0),
+                'original_expedition' => $isLab ? 'Penggunaan Fasilitas Lab PNJ' : 'Tarif Ekspedisi Otomatis',
+                'adjusted_shipping' => null,
+                'selected_expedition' => 'Kargo Rekanan / Ekspedisi Pihak Ketiga',
+                'last_message' => $picName . ': "' . Str::limit($body, 70) . '"',
+                'time_label' => 'Baru saja',
+                'date_label' => 'Hari ini, ' . now()->locale('id')->translatedFormat('d F Y'),
+                'created_at_ts' => time(),
+                'created_client_msg_id' => $finalClientId,
+                'messages' => [
+                    [
+                        'type' => 'mitra',
+                        'sender' => $picName . ' (' . $companyName . ')',
+                        'time' => now()->format('H:i') . ' WIB',
+                        'sent_at' => time(),
+                        'client_msg_id' => $finalClientId,
+                        'body' => $body,
+                    ],
                 ],
-            ],
-        ];
+            ];
 
-        $allThreads = [$tid => $newThread] + $allThreads;
+            $allThreads = [$newTid => $newThread] + $allThreads;
+            $this->saveSyncedRtpuThreads($allThreads);
 
-        $this->saveSyncedRtpuThreads($allThreads);
+            return $newTid;
+        });
 
         return redirect()
             ->route('b2b.inbox.index', ['thread' => $tid])
@@ -2930,11 +3484,13 @@ class MitraB2BController extends Controller
     }
 
     /**
-     * Pembaruan kata sandi akun Mitra B2B (Tab Keamanan pada Profil Perusahaan).
+     * Pembaruan kata sandi akun Mitra B2B (Tab Keamanan pada Pengaturan Akun / Profil Perusahaan).
      */
     public function updatePassword(Request $request): RedirectResponse
     {
-        $validated = $request->validate([
+        $redirectRoute = $request->routeIs('b2b.pengaturan.*') ? 'b2b.pengaturan' : 'b2b.profil';
+
+        $validator = Validator::make($request->all(), [
             'current_password' => ['required', 'string'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
         ], [
@@ -2944,27 +3500,70 @@ class MitraB2BController extends Controller
             'password.confirmed' => 'Konfirmasi kata sandi baru tidak cocok.',
         ]);
 
+        if ($validator->fails()) {
+            return redirect()
+                ->route($redirectRoute, ['tab' => 'keamanan'])
+                ->withErrors($validator)
+                ->with('error', 'Gagal memperbarui kata sandi. Periksa kembali isian formulir Anda.');
+        }
+
+        $validated = $validator->validated();
         $mitra = $this->resolveMitraUser();
         $authUser = Auth::user();
-        $existingHash = $authUser?->password ?: $mitra->password;
+
+        $samePortalEmail = $authUser !== null
+            && $mitra instanceof PortalUser
+            && $mitra->exists
+            && strcasecmp((string) $mitra->email, (string) $authUser->email) === 0;
+
+        $existingHash = $authUser?->password ?: ($samePortalEmail ? $mitra->password : null);
 
         if (! $existingHash || ! Hash::check($validated['current_password'], $existingHash)) {
             return redirect()
-                ->route('b2b.profil', ['tab' => 'keamanan'])
-                ->withErrors(['current_password' => 'Kata sandi saat ini tidak sesuai.']);
+                ->route($redirectRoute, ['tab' => 'keamanan'])
+                ->withErrors(['current_password' => 'Kata sandi saat ini tidak sesuai.'])
+                ->with('error', 'Kata sandi saat ini tidak sesuai.');
         }
 
-        DB::transaction(function () use ($mitra, $authUser, $validated) {
-            if ($mitra instanceof PortalUser && $mitra->exists) {
-                $mitra->update(['password' => $validated['password']]);
+        $hashedPassword = Hash::make($validated['password']);
+        $targetEmail = mb_strtolower(trim((string) ($authUser?->email ?: $mitra->email)));
+
+        DB::transaction(function () use ($authUser, $targetEmail, $hashedPassword) {
+            if ($authUser && Schema::hasTable($authUser->getTable()) && Schema::hasColumn($authUser->getTable(), 'password')) {
+                $payload = ['password' => $hashedPassword];
+                if (Schema::hasColumn($authUser->getTable(), 'updated_at')) {
+                    $payload['updated_at'] = now();
+                }
+                DB::table($authUser->getTable())
+                    ->where($authUser->getKeyName(), $authUser->getKey())
+                    ->update($payload);
             }
-            if ($authUser) {
-                $authUser->update(['password' => $validated['password']]);
+
+            if ($targetEmail !== '' && Schema::hasTable('users') && Schema::hasColumn('users', 'password')) {
+                $payload = ['password' => $hashedPassword];
+                if (Schema::hasColumn('users', 'updated_at')) {
+                    $payload['updated_at'] = now();
+                }
+                DB::table('users')
+                    ->whereRaw('LOWER(email) = ?', [$targetEmail])
+                    ->update($payload);
+            }
+
+            if ($targetEmail !== '' && Schema::hasTable('portal_users') && Schema::hasColumn('portal_users', 'password')) {
+                $payload = ['password' => $hashedPassword];
+                if (Schema::hasColumn('portal_users', 'updated_at')) {
+                    $payload['updated_at'] = now();
+                }
+                DB::table('portal_users')
+                    ->whereRaw('LOWER(email) = ?', [$targetEmail])
+                    ->update($payload);
             }
         });
 
+        $authUser?->refresh();
+
         return redirect()
-            ->route('b2b.profil', ['tab' => 'keamanan'])
+            ->route($redirectRoute, ['tab' => 'keamanan'])
             ->with('success', 'Kata sandi akun Mitra B2B berhasil diperbarui dan disinkronkan.');
     }
 

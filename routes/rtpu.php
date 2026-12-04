@@ -73,6 +73,9 @@ Route::middleware(['auth'])
         Route::get('/pusat-pesan', [AdminRTPUController::class, 'pusatPesan'])->name('pusat-pesan');
         Route::post('/pusat-pesan/send', [AdminRTPUController::class, 'sendPesan'])->name('pusat-pesan.send');
         Route::post('/pusat-pesan/adjust-shipping', [AdminRTPUController::class, 'adjustShipping'])->name('pusat-pesan.adjust-shipping');
+        Route::post('/pusat-pesan/resolve', [AdminRTPUController::class, 'resolveThread'])->name('pusat-pesan.resolve');
+        Route::post('/pusat-pesan/reopen', [AdminRTPUController::class, 'reopenThread'])->name('pusat-pesan.reopen');
+        Route::delete('/pusat-pesan/delete', [AdminRTPUController::class, 'deleteThread'])->name('pusat-pesan.delete');
 
         // 11. Master Data (Unit Pengelola, Kategori, & Sub-Kategori) (Frame 09)
         Route::get('/master-data', [AdminRTPUController::class, 'masterData'])->name('master-data');

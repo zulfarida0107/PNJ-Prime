@@ -115,8 +115,8 @@
                     <label for="mitra_password" class="block text-[11px] font-semibold text-slate-700">
                         Kata Sandi
                     </label>
-                    <a href="{{ route('login') }}" class="text-[10px] font-semibold text-[#00877A] hover:text-[#006E63] transition-colors">
-                        Login Sivitas / Admin &rarr;
+                    <a href="{{ route('password.mitra.request') }}" class="text-[11px] font-semibold text-[#00877A] hover:text-[#006E63] hover:underline transition-colors">
+                        Lupa password?
                     </a>
                 </div>
                 <div class="relative">
@@ -153,7 +153,7 @@
             </div>
 
             {{-- Remember --}}
-            <div class="flex items-center justify-between">
+            <div class="flex items-center justify-between gap-2">
                 <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
                     <input type="checkbox"
                            name="remember"
@@ -162,9 +162,15 @@
                            class="w-3.5 h-3.5 rounded border-slate-300 text-[#00877A] focus:ring-[#00877A]/30 accent-[#00877A]">
                     <span class="text-[11px] font-medium text-slate-600">Ingat perangkat ini</span>
                 </label>
-                <a href="{{ route('login.sso') }}" class="text-[11px] font-medium text-slate-500 hover:text-[#00877A] transition-colors">
-                    Gateway SSO PNJ
-                </a>
+                <div class="flex items-center gap-2 text-[10px] font-medium text-slate-500">
+                    <a href="{{ route('login') }}" class="hover:text-[#00877A] transition-colors">
+                        Login Sivitas / Admin
+                    </a>
+                    <span class="text-slate-300">&bull;</span>
+                    <a href="{{ route('login.sso') }}" class="hover:text-[#00877A] transition-colors">
+                        Gateway SSO
+                    </a>
+                </div>
             </div>
 
             {{-- Tombol Utama --}}

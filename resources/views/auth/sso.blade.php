@@ -154,6 +154,18 @@
                 </button>
             </div>
         </form>
+
+        {{-- Catatan Reset Sandi Terpusat SSO --}}
+        <div class="flex items-start gap-2 px-3 py-2 rounded-lg bg-[#E6F4F2]/60 border border-[#00877A]/20">
+            <svg width="14" height="14" class="w-3.5 h-3.5 text-[#00877A] shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="10"></circle>
+                <line x1="12" y1="16" x2="12" y2="12"></line>
+                <line x1="12" y1="8" x2="12.01" y2="8"></line>
+            </svg>
+            <p class="text-[11px] text-slate-600 leading-snug">
+                Lupa kata sandi akun sivitas? Pengaturan ulang sandi dikelola terpusat melalui <strong class="text-[#0F172A]">Portal Akun SSO UPATIK PNJ</strong>.
+            </p>
+        </div>
     </div>
 
     {{-- Panel Demo SSO 1-Klik --}}
