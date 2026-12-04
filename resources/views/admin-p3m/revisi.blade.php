@@ -199,14 +199,28 @@
                         <span class="px-2 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 text-[10px] font-bold">Foto Maks. 1 MB</span>
                     </div>
 
+                    @php
+                        $resolvedRevImg = $product->resolved_image_url;
+                        $initialRevImgName = $product->image_path
+                            ? basename($product->image_path)
+                            : ($product->name . ' (Foto Produk)');
+                    @endphp
                     <div class="flex flex-col sm:flex-row items-center gap-4 text-[12px]">
-                        <div class="w-24 h-24 rounded-xl border border-slate-200 bg-slate-100 overflow-hidden shrink-0 flex items-center justify-center">
-                            @if ($product->image_path && file_exists(public_path('storage/' . $product->image_path)))
-                                <img id="revImgPreview" src="{{ asset('storage/' . $product->image_path) }}" alt="{{ $product->name }}" class="w-full h-full object-cover">
-                            @else
-                                <img id="revImgPreview" src="" alt="Preview" class="hidden w-full h-full object-cover">
-                                <span id="revImgPlaceholder" class="text-[10.5px] text-slate-400 text-center px-2">Belum ada foto</span>
-                            @endif
+                        <div id="revImgPreviewBox"
+                             onclick="openP3mRevisiImagePreview()"
+                             title="{{ $resolvedRevImg ? 'Klik untuk memperbesar foto produk' : 'Belum ada foto produk' }}"
+                             class="{{ $resolvedRevImg ? 'cursor-pointer group' : '' }} relative w-28 h-28 rounded-xl border border-slate-200 bg-slate-100 overflow-hidden shrink-0 flex items-center justify-center">
+                            <img id="revImgPreview"
+                                 src="{{ $resolvedRevImg ?? '' }}"
+                                 alt="{{ $product->name }}"
+                                 class="{{ $resolvedRevImg ? '' : 'hidden' }} w-full h-full object-cover transition-transform duration-300 group-hover:scale-105">
+                            <span id="revImgPlaceholder" class="{{ $resolvedRevImg ? 'hidden' : '' }} text-[10.5px] text-slate-400 text-center px-2">Belum ada foto</span>
+                            <div id="revImgOverlay" class="{{ $resolvedRevImg ? '' : 'hidden' }} absolute inset-0 bg-slate-900/0 group-hover:bg-slate-900/50 transition-colors duration-200 flex items-center justify-center p-1.5 text-center">
+                                <span class="opacity-0 group-hover:opacity-100 transition-opacity duration-200 inline-flex flex-col items-center gap-1 px-2 py-1 rounded-lg bg-white/95 text-slate-900 text-[9.5px] font-bold shadow-md leading-tight">
+                                    <svg width="13" height="13" class="w-3.5 h-3.5 text-[#00796B] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg>
+                                    <span>Klik untuk perbesar</span>
+                                </span>
+                            </div>
                         </div>
                         <div class="flex-1 w-full">
                             <input type="file" name="image" id="rev_image" accept="image/jpeg,image/png,image/webp" onchange="previewRevisiImage(this)"
@@ -281,6 +295,45 @@
         </div>
     </form>
 </div>
+
+{{-- Modal Lightbox Pratinjau Foto Revisi Produk Ukuran Penuh --}}
+<div id="modalP3mRevisiImagePreview"
+     onclick="if (event.target === this) closeP3mRevisiImagePreview()"
+     class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/75 backdrop-blur-[2px] p-4">
+    <div class="bg-white rounded-xl shadow-2xl border border-slate-200 w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden">
+        <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0">
+            <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                <div class="w-8 h-8 rounded-lg bg-[#E6F5F3] border border-[#CCFBF1] text-[#00796B] flex items-center justify-center shrink-0">
+                    <svg width="16" height="16" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg>
+                </div>
+                <div class="min-w-0 flex-1">
+                    <h3 class="text-[14.5px] font-extrabold text-slate-900 truncate">Pratinjau Foto Produk (#{{ $product->code }})</h3>
+                    <p id="p3mRevisiPreviewFileName" class="text-[11px] font-mono text-slate-500 truncate mt-0.5">{{ $initialRevImgName }}</p>
+                </div>
+            </div>
+            <button type="button" onclick="closeP3mRevisiImagePreview()"
+                    title="Tutup pratinjau (Esc)"
+                    class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition-colors active:scale-95 shrink-0">
+                <svg width="18" height="18" class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+        </div>
+
+        <div class="p-4 sm:p-5 bg-slate-100/90 flex-1 overflow-auto flex items-center justify-center min-h-[260px]">
+            <img id="p3mRevisiPreviewModalImg"
+                 src=""
+                 alt="Pratinjau Foto Produk Ukuran Penuh"
+                 class="max-h-[75vh] w-auto max-w-full object-contain rounded-lg shadow-md bg-white">
+        </div>
+
+        <div class="px-5 py-3 border-t border-slate-100 bg-slate-50/80 flex items-center justify-between gap-3 shrink-0">
+            <span class="text-[11px] text-slate-500">Tekan <kbd class="px-1.5 py-0.5 rounded bg-white border border-slate-200 font-mono text-[10px] text-slate-700">Esc</kbd> atau klik area gelap untuk menutup.</span>
+            <button type="button" onclick="closeP3mRevisiImagePreview()"
+                    class="px-4 py-2 rounded-lg bg-[#00796B] hover:bg-[#00695C] text-white text-[12px] font-bold shadow-sm transition-all active:scale-95">
+                Tutup
+            </button>
+        </div>
+    </div>
+</div>
 @endsection
 
 @push('scripts')
@@ -327,10 +380,14 @@
         document.getElementById('revSimRoyalty').textContent = formatRupiah(royalty) + ' (30% Margin)';
     }
 
+    let currentRevImageName = @json($initialRevImgName);
+
     function previewRevisiImage(input) {
         const err = document.getElementById('revFileError');
         const img = document.getElementById('revImgPreview');
         const placeholder = document.getElementById('revImgPlaceholder');
+        const box = document.getElementById('revImgPreviewBox');
+        const overlay = document.getElementById('revImgOverlay');
         err.classList.add('hidden');
 
         if (!input.files || !input.files[0]) return;
@@ -341,14 +398,49 @@
             input.value = '';
             return;
         }
+
+        currentRevImageName = file.name + ' (' + Math.round(file.size / 1024) + ' KB)';
         const reader = new FileReader();
         reader.onload = e => {
             img.src = e.target.result;
             img.classList.remove('hidden');
             if (placeholder) placeholder.classList.add('hidden');
+            if (overlay) overlay.classList.remove('hidden');
+            if (box) {
+                box.classList.add('cursor-pointer', 'group');
+                box.title = 'Klik untuk memperbesar foto produk';
+            }
         };
         reader.readAsDataURL(file);
     }
+
+    function openP3mRevisiImagePreview() {
+        const img = document.getElementById('revImgPreview');
+        const modal = document.getElementById('modalP3mRevisiImagePreview');
+        const modalImg = document.getElementById('p3mRevisiPreviewModalImg');
+        const fileNameEl = document.getElementById('p3mRevisiPreviewFileName');
+        if (!img || img.classList.contains('hidden') || !img.getAttribute('src') || !modal || !modalImg) return;
+
+        modalImg.src = img.src;
+        if (fileNameEl) {
+            fileNameEl.textContent = currentRevImageName || 'Foto Produk';
+            fileNameEl.title = currentRevImageName || 'Foto Produk';
+        }
+        modal.classList.remove('hidden');
+    }
+
+    function closeP3mRevisiImagePreview() {
+        const modal = document.getElementById('modalP3mRevisiImagePreview');
+        if (modal) {
+            modal.classList.add('hidden');
+        }
+    }
+
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') {
+            closeP3mRevisiImagePreview();
+        }
+    });
 
     function submitRevisiAs(action) {
         document.getElementById('revisiSubmitAction').value = action;

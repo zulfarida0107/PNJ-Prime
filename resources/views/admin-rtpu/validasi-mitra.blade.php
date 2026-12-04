@@ -295,11 +295,11 @@
                                         $doc = $activePayload['docs'][$docKey];
                                         $file = $doc['file'];
                                     @endphp
-                                    <div class="rounded-xl border border-slate-200/90 bg-white p-3.5 flex flex-col justify-between gap-3">
-                                        <div class="flex items-start justify-between gap-2">
-                                            <div>
-                                                <p class="text-[12.5px] font-extrabold text-slate-900">{{ $doc['title'] }}</p>
-                                                <p class="text-[11px] text-slate-500 mt-0.5">
+                                    <div class="min-w-0 overflow-hidden rounded-xl border border-slate-200/90 bg-white p-3.5 flex flex-col justify-between gap-3">
+                                        <div class="flex items-start justify-between gap-2 min-w-0">
+                                            <div class="min-w-0 flex-1">
+                                                <p class="text-[12.5px] font-extrabold text-slate-900 truncate" title="{{ $doc['title'] }}">{{ $doc['title'] }}</p>
+                                                <p class="text-[11px] text-slate-500 mt-0.5 truncate" title="{{ $file ? $file['filename'] : $doc['fallback_status'] }}">
                                                     @if ($file)
                                                         Lampiran: <span class="font-mono text-slate-700">{{ $file['filename'] }}</span>
                                                     @else
@@ -318,11 +318,23 @@
                                             @endif
                                         </div>
 
-                                        {{-- Area Pratinjau Aman (Tanpa Broken Image) --}}
+                                        {{-- Area Pratinjau Aman (Tanpa Broken Image + Lightbox Perbesar) --}}
                                         @if ($file && $file['is_image'])
-                                            <div class="rounded-lg overflow-hidden border border-slate-200 bg-slate-50 h-32 flex items-center justify-center">
-                                                <img src="{{ $file['url'] }}" alt="{{ $doc['title'] }}" class="w-full h-full object-cover">
-                                            </div>
+                                            <button type="button"
+                                                    data-preview-url="{{ $file['url'] }}"
+                                                    data-preview-title="{{ $doc['title'] }}"
+                                                    data-preview-filename="{{ $file['filename'] }}"
+                                                    onclick="openKycPreviewModal(this.dataset.previewUrl, this.dataset.previewTitle, this.dataset.previewFilename)"
+                                                    title="Klik untuk memperbesar {{ $doc['title'] }}"
+                                                    class="cursor-pointer group relative w-full rounded-lg overflow-hidden border border-slate-200 bg-slate-100 h-36 flex items-center justify-center focus:outline-none focus:ring-2 focus:ring-[#00877A]/30">
+                                                <img src="{{ $file['url'] }}" alt="{{ $doc['title'] }}" class="w-full h-full object-contain transition-transform duration-300 group-hover:scale-[1.03]">
+                                                <div class="absolute inset-0 bg-slate-900/0 group-hover:bg-slate-900/45 transition-colors duration-200 flex items-center justify-center">
+                                                    <span class="opacity-0 group-hover:opacity-100 transition-opacity duration-200 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/95 text-slate-900 text-[11px] font-bold shadow-md">
+                                                        <svg width="14" height="14" class="w-3.5 h-3.5 text-[#00877A] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg>
+                                                        <span>Klik untuk perbesar</span>
+                                                    </span>
+                                                </div>
+                                            </button>
                                         @elseif ($docKey === 'npwp' && $doc['is_demo'])
                                             <div class="rounded-lg bg-slate-900 text-white p-3.5 h-32 flex flex-col justify-between">
                                                 <div class="flex items-center justify-between text-[9.5px] text-slate-300 font-bold tracking-wider uppercase">
@@ -496,11 +508,97 @@
         </form>
     </div>
 </div>
+{{-- Modal Pop-Up Lightbox Pratinjau Dokumen KYC (Foto KTP, NPWP, & Lampiran Gambar) --}}
+<div id="modalKycDocPreview"
+     onclick="if (event.target === this) closeKycPreviewModal()"
+     class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/75 backdrop-blur-[2px] p-4">
+    <div class="bg-white rounded-xl shadow-2xl border border-slate-200 w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden">
+        {{-- Header Modal --}}
+        <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0">
+            <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                <div class="w-8 h-8 rounded-lg bg-[#F0FDFA] border border-[#CCFBF1] text-[#00877A] flex items-center justify-center shrink-0">
+                    <svg width="16" height="16" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                </div>
+                <div class="min-w-0 flex-1">
+                    <h3 id="kycPreviewTitle" class="text-[14.5px] font-extrabold text-slate-900 truncate">Pratinjau Dokumen KYC</h3>
+                    <p id="kycPreviewFilename" class="text-[11px] font-mono text-slate-500 truncate mt-0.5">-</p>
+                </div>
+            </div>
+            <button type="button" onclick="closeKycPreviewModal()"
+                    title="Tutup pratinjau (Esc)"
+                    class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition-colors active:scale-95 shrink-0">
+                <svg width="18" height="18" class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+        </div>
+
+        {{-- Area Gambar Full-Size Tajam --}}
+        <div class="p-4 sm:p-5 bg-slate-100/90 flex-1 overflow-auto flex items-center justify-center min-h-[260px]">
+            <img id="kycPreviewImg"
+                 src=""
+                 alt="Pratinjau Dokumen KYC"
+                 class="max-h-[75vh] w-auto max-w-full object-contain rounded-lg shadow-md bg-white">
+        </div>
+
+        {{-- Footer Aksi --}}
+        <div class="px-5 py-3 border-t border-slate-100 bg-slate-50/80 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
+            <span class="text-[11px] text-slate-500">Tekan <kbd class="px-1.5 py-0.5 rounded bg-white border border-slate-200 font-mono text-[10px] text-slate-700">Esc</kbd> atau klik area gelap untuk menutup.</span>
+            <div class="flex flex-wrap items-center gap-2">
+                <a id="kycPreviewOpenTab" href="#" target="_blank" rel="noopener noreferrer"
+                   class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-[12px] font-semibold transition-all active:scale-95">
+                    <svg width="14" height="14" class="w-3.5 h-3.5 text-slate-500" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                    <span>Buka di Tab Baru</span>
+                </a>
+                <a id="kycPreviewDownload" href="#" download
+                   class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-[#00877A] hover:bg-[#006E63] text-white text-[12px] font-bold shadow-sm transition-all active:scale-95">
+                    <svg width="14" height="14" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                    <span>Unduh</span>
+                </a>
+                <button type="button" onclick="closeKycPreviewModal()"
+                        class="px-3.5 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-[12px] font-semibold transition-all active:scale-95">
+                    Tutup
+                </button>
+            </div>
+        </div>
+    </div>
+</div>
 @endsection
 
 @push('scripts')
 <script>
     let currentKycMitra = @json($activePayload);
+
+    function openKycPreviewModal(url, title, filename) {
+        if (!url) return;
+        const modal = document.getElementById('modalKycDocPreview');
+        const img = document.getElementById('kycPreviewImg');
+        const titleEl = document.getElementById('kycPreviewTitle');
+        const filenameEl = document.getElementById('kycPreviewFilename');
+        const openTabEl = document.getElementById('kycPreviewOpenTab');
+        const downloadEl = document.getElementById('kycPreviewDownload');
+        if (!modal || !img) return;
+
+        img.src = url;
+        img.alt = title || 'Pratinjau Dokumen KYC';
+        if (titleEl) titleEl.textContent = title || 'Pratinjau Dokumen KYC';
+        if (filenameEl) {
+            filenameEl.textContent = filename || '-';
+            filenameEl.title = filename || '';
+        }
+        if (openTabEl) openTabEl.href = url;
+        if (downloadEl) {
+            downloadEl.href = url;
+            downloadEl.setAttribute('download', filename || 'dokumen-kyc');
+        }
+
+        modal.classList.remove('hidden');
+    }
+
+    function closeKycPreviewModal() {
+        const modal = document.getElementById('modalKycDocPreview');
+        if (modal) {
+            modal.classList.add('hidden');
+        }
+    }
 
     function renderDocCard(docKey, doc, mitra) {
         const file = doc.file;
@@ -508,9 +606,29 @@
             ? `<span class="px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-emerald-700 text-[9.5px] font-extrabold uppercase shrink-0">${file ? 'Terunggah' : 'Data Demo'}</span>`
             : `<span class="px-2 py-0.5 rounded bg-slate-100 border border-slate-200 text-slate-500 text-[9.5px] font-bold uppercase shrink-0">Opsional</span>`;
 
+        const subtitleTitle = file ? file.filename : doc.fallback_status;
+        const subtitleHtml = file
+            ? `Lampiran: <span class="font-mono text-slate-700">${escapeHtml(file.filename)}</span>`
+            : escapeHtml(doc.fallback_status);
+
         let previewHtml = '';
         if (file && file.is_image) {
-            previewHtml = `<div class="rounded-lg overflow-hidden border border-slate-200 bg-slate-50 h-32 flex items-center justify-center"><img src="${escapeHtml(file.url)}" alt="${escapeHtml(doc.title)}" class="w-full h-full object-cover"></div>`;
+            previewHtml = `
+                <button type="button"
+                        data-preview-url="${escapeHtml(file.url)}"
+                        data-preview-title="${escapeHtml(doc.title)}"
+                        data-preview-filename="${escapeHtml(file.filename)}"
+                        onclick="openKycPreviewModal(this.dataset.previewUrl, this.dataset.previewTitle, this.dataset.previewFilename)"
+                        title="Klik untuk memperbesar ${escapeHtml(doc.title)}"
+                        class="cursor-pointer group relative w-full rounded-lg overflow-hidden border border-slate-200 bg-slate-100 h-36 flex items-center justify-center focus:outline-none focus:ring-2 focus:ring-[#00877A]/30">
+                    <img src="${escapeHtml(file.url)}" alt="${escapeHtml(doc.title)}" class="w-full h-full object-contain transition-transform duration-300 group-hover:scale-[1.03]">
+                    <div class="absolute inset-0 bg-slate-900/0 group-hover:bg-slate-900/45 transition-colors duration-200 flex items-center justify-center">
+                        <span class="opacity-0 group-hover:opacity-100 transition-opacity duration-200 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-white/95 text-slate-900 text-[11px] font-bold shadow-md">
+                            <svg width="14" height="14" class="w-3.5 h-3.5 text-[#00877A] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg>
+                            <span>Klik untuk perbesar</span>
+                        </span>
+                    </div>
+                </button>`;
         } else if (docKey === 'npwp' && doc.is_demo) {
             previewHtml = `
                 <div class="rounded-lg bg-slate-900 text-white p-3.5 h-32 flex flex-col justify-between">
@@ -563,11 +681,11 @@
         }
 
         return `
-            <div class="rounded-xl border border-slate-200/90 bg-white p-3.5 flex flex-col justify-between gap-3">
-                <div class="flex items-start justify-between gap-2">
-                    <div>
-                        <p class="text-[12.5px] font-extrabold text-slate-900">${escapeHtml(doc.title)}</p>
-                        <p class="text-[11px] text-slate-500 mt-0.5">${file ? 'Lampiran: <span class="font-mono text-slate-700">' + escapeHtml(file.filename) + '</span>' : escapeHtml(doc.fallback_status)}</p>
+            <div class="min-w-0 overflow-hidden rounded-xl border border-slate-200/90 bg-white p-3.5 flex flex-col justify-between gap-3">
+                <div class="flex items-start justify-between gap-2 min-w-0">
+                    <div class="min-w-0 flex-1">
+                        <p class="text-[12.5px] font-extrabold text-slate-900 truncate" title="${escapeHtml(doc.title)}">${escapeHtml(doc.title)}</p>
+                        <p class="text-[11px] text-slate-500 mt-0.5 truncate" title="${escapeHtml(subtitleTitle)}">${subtitleHtml}</p>
                     </div>
                     ${badgeHtml}
                 </div>
@@ -650,5 +768,15 @@
         err.classList.add('hidden');
         return true;
     }
+
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') {
+            closeKycPreviewModal();
+            if (typeof closeModal === 'function') {
+                closeModal('modalKycApprove');
+                closeModal('modalKycReject');
+            }
+        }
+    });
 </script>
 @endpush

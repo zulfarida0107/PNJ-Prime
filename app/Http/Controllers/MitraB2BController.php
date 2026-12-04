@@ -3257,7 +3257,7 @@ class MitraB2BController extends Controller
                 'doc_number' => 'QA-' . $product->code . '-2026',
                 'issuer' => 'Unit Penunjang Akademik RTPU & LPPM PNJ',
                 'status' => 'Lolos Kurasi Teknis (' . $meta['trl_label'] . ')',
-                'summary' => $product->curation_notes ?: "Telah melalui asesmen kesiapan teknologi {$meta['trl_label']} ({$meta['readiness_pct']}%) dan dinyatakan layak untuk pengadaan komersial B2B melalui PNJ Prime.",
+                'summary' => $product->public_curation_summary,
             ],
             [
                 'key' => 'brosur',

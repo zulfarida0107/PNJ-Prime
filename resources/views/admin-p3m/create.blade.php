@@ -228,9 +228,19 @@
                                 <input type="file" id="image" name="image" accept="image/jpeg,image/png,image/webp" class="hidden" onchange="previewProductImage(this)">
                             </label>
 
-                            <div id="imagePreviewBox" class="hidden w-32 h-32 rounded-xl border border-slate-200 overflow-hidden bg-slate-100 shrink-0">
-                                <img id="imagePreviewEl" src="" alt="Preview Foto" class="w-full h-full object-cover">
-                            </div>
+                            <button type="button"
+                                    id="imagePreviewBox"
+                                    onclick="openP3mImagePreview()"
+                                    title="Klik untuk memperbesar pratinjau foto"
+                                    class="hidden cursor-pointer group relative w-32 h-32 rounded-xl border border-slate-200 overflow-hidden bg-slate-100 shrink-0 focus:outline-none focus:ring-2 focus:ring-[#00796B]/30">
+                                <img id="imagePreviewEl" src="" alt="Preview Foto" class="w-full h-full object-cover transition-transform duration-300 group-hover:scale-105">
+                                <div class="absolute inset-0 bg-slate-900/0 group-hover:bg-slate-900/50 transition-colors duration-200 flex items-center justify-center p-2 text-center">
+                                    <span class="opacity-0 group-hover:opacity-100 transition-opacity duration-200 inline-flex flex-col items-center gap-1 px-2 py-1.5 rounded-lg bg-white/95 text-slate-900 text-[10px] font-bold shadow-md leading-tight">
+                                        <svg width="14" height="14" class="w-3.5 h-3.5 text-[#00796B] shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg>
+                                        <span>Klik untuk perbesar</span>
+                                    </span>
+                                </div>
+                            </button>
                         </div>
                         <p id="fileSizeError" class="hidden text-[11.5px] font-semibold text-rose-600"></p>
                     </div>
@@ -377,6 +387,45 @@
         </div>
     </form>
 </div>
+
+{{-- Modal Lightbox Pratinjau Foto Produk Ukuran Penuh --}}
+<div id="modalP3mImagePreview"
+     onclick="if (event.target === this) closeP3mImagePreview()"
+     class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/75 backdrop-blur-[2px] p-4">
+    <div class="bg-white rounded-xl shadow-2xl border border-slate-200 w-full max-w-4xl max-h-[92vh] flex flex-col overflow-hidden">
+        <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between gap-3 shrink-0">
+            <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                <div class="w-8 h-8 rounded-lg bg-[#E6F5F3] border border-[#CCFBF1] text-[#00796B] flex items-center justify-center shrink-0">
+                    <svg width="16" height="16" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg>
+                </div>
+                <div class="min-w-0 flex-1">
+                    <h3 class="text-[14.5px] font-extrabold text-slate-900 truncate">Pratinjau Foto Produk</h3>
+                    <p id="p3mPreviewFileName" class="text-[11px] font-mono text-slate-500 truncate mt-0.5">-</p>
+                </div>
+            </div>
+            <button type="button" onclick="closeP3mImagePreview()"
+                    title="Tutup pratinjau (Esc)"
+                    class="p-1.5 rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700 transition-colors active:scale-95 shrink-0">
+                <svg width="18" height="18" class="w-[18px] h-[18px]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+        </div>
+
+        <div class="p-4 sm:p-5 bg-slate-100/90 flex-1 overflow-auto flex items-center justify-center min-h-[260px]">
+            <img id="p3mPreviewModalImg"
+                 src=""
+                 alt="Pratinjau Foto Produk Ukuran Penuh"
+                 class="max-h-[75vh] w-auto max-w-full object-contain rounded-lg shadow-md bg-white">
+        </div>
+
+        <div class="px-5 py-3 border-t border-slate-100 bg-slate-50/80 flex items-center justify-between gap-3 shrink-0">
+            <span class="text-[11px] text-slate-500">Tekan <kbd class="px-1.5 py-0.5 rounded bg-white border border-slate-200 font-mono text-[10px] text-slate-700">Esc</kbd> atau klik area gelap untuk menutup.</span>
+            <button type="button" onclick="closeP3mImagePreview()"
+                    class="px-4 py-2 rounded-lg bg-[#00796B] hover:bg-[#00695C] text-white text-[12px] font-bold shadow-sm transition-all active:scale-95">
+                Tutup
+            </button>
+        </div>
+    </div>
+</div>
 @endsection
 
 @push('scripts')
@@ -431,6 +480,8 @@
         window.scrollTo({ top: 0, behavior: 'smooth' });
     }
 
+    let selectedP3mImageName = '';
+
     function previewProductImage(input) {
         const errEl = document.getElementById('fileSizeError');
         const labelEl = document.getElementById('fileNameLabel');
@@ -439,6 +490,8 @@
 
         errEl.classList.add('hidden');
         if (!input.files || !input.files[0]) {
+            selectedP3mImageName = '';
+            img.src = '';
             box.classList.add('hidden');
             return;
         }
@@ -448,11 +501,14 @@
             errEl.textContent = 'Ukuran file melebihi batas maksimal 1MB (' + (file.size / 1024 / 1024).toFixed(2) + ' MB). Silakan pilih gambar lain.';
             errEl.classList.remove('hidden');
             input.value = '';
+            selectedP3mImageName = '';
+            img.src = '';
             box.classList.add('hidden');
             return;
         }
 
-        labelEl.textContent = file.name + ' (' + Math.round(file.size / 1024) + ' KB)';
+        selectedP3mImageName = file.name + ' (' + Math.round(file.size / 1024) + ' KB)';
+        labelEl.textContent = selectedP3mImageName;
         const reader = new FileReader();
         reader.onload = e => {
             img.src = e.target.result;
@@ -460,6 +516,34 @@
         };
         reader.readAsDataURL(file);
     }
+
+    function openP3mImagePreview() {
+        const img = document.getElementById('imagePreviewEl');
+        const modal = document.getElementById('modalP3mImagePreview');
+        const modalImg = document.getElementById('p3mPreviewModalImg');
+        const fileNameEl = document.getElementById('p3mPreviewFileName');
+        if (!img || !img.getAttribute('src') || !modal || !modalImg) return;
+
+        modalImg.src = img.src;
+        if (fileNameEl) {
+            fileNameEl.textContent = selectedP3mImageName || 'Foto Produk';
+            fileNameEl.title = selectedP3mImageName || 'Foto Produk';
+        }
+        modal.classList.remove('hidden');
+    }
+
+    function closeP3mImagePreview() {
+        const modal = document.getElementById('modalP3mImagePreview');
+        if (modal) {
+            modal.classList.add('hidden');
+        }
+    }
+
+    document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') {
+            closeP3mImagePreview();
+        }
+    });
 
     function updateSummary() {
         const hpp = Number(document.getElementById('hpp').value || 0);

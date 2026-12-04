@@ -1399,6 +1399,7 @@ class PimpinanRTPUController extends Controller
     protected function getRecentDecisionLogs(int $limit = 5): array
     {
         $logs = collect();
+        $seenProductTitles = [];
 
         // 1. Produk yang sudah disahkan atau dikembalikan revisi
         $recentProducts = Product::with('unit')
@@ -1408,6 +1409,12 @@ class PimpinanRTPUController extends Controller
             ->get();
 
         foreach ($recentProducts as $prod) {
+            $normalizedTitle = Str::lower(trim((string) $prod->name));
+            if ($normalizedTitle !== '') {
+                $seenProductTitles[$normalizedTitle] = true;
+                $seenProductTitles[Str::lower(trim(Str::limit((string) $prod->name, 200, '')))] = true;
+            }
+
             $isApproved = $prod->status === 'tayang';
             $skNo = $isApproved ? $this->extractSkNumber($prod) : null;
             $logs->push([
@@ -1418,6 +1425,7 @@ class PimpinanRTPUController extends Controller
                 'tone' => $isApproved ? 'emerald' : ($prod->status === 'revisi' ? 'amber' : 'rose'),
                 'timestamp' => $prod->updated_at ?? now(),
                 'time_label' => optional($prod->updated_at)->translatedFormat('d M Y, H:i') . ' WIB',
+                'dedup_key' => 'product|' . $normalizedTitle,
             ]);
         }
 
@@ -1439,24 +1447,33 @@ class PimpinanRTPUController extends Controller
                     'tone' => $isApproved ? 'teal' : 'rose',
                     'timestamp' => $ord->updated_at ?? now(),
                     'time_label' => optional($ord->updated_at)->translatedFormat('d M Y, H:i') . ' WIB',
+                    'dedup_key' => 'order|' . $ord->id,
                 ]);
             }
         }
 
-        // 3. Sinkronisasi histori_approval jika ada entri
+        // 3. Sinkronisasi histori_approval jika ada entri (skip produk yang sudah tercatat pada SK Tarif di atas)
         try {
             if (Schema::hasTable('histori_approval')) {
                 $histEntries = HistoriApproval::with('produk')->latest('tanggal_review')->take(4)->get();
                 foreach ($histEntries as $h) {
-                    $isRev = Str::contains(Str::lower($h->tahap_review), ['revisi', 'tolak']);
+                    $histTitle = trim((string) ($h->produk?->nama_produk ?? $h->tahap_review));
+                    $normalizedHistTitle = Str::lower($histTitle);
+
+                    if ($normalizedHistTitle !== '' && isset($seenProductTitles[$normalizedHistTitle])) {
+                        continue;
+                    }
+
+                    $isRev = Str::contains(Str::lower((string) $h->tahap_review), ['revisi', 'tolak']);
                     $logs->push([
                         'type' => 'Log Otorisasi',
-                        'title' => $h->produk?->nama_produk ?? $h->tahap_review,
+                        'title' => $histTitle,
                         'meta' => $h->tahap_review,
                         'status_label' => $isRev ? 'Revisi' : 'Tercatat',
                         'tone' => $isRev ? 'amber' : 'teal',
                         'timestamp' => $h->tanggal_review ?? now(),
                         'time_label' => optional($h->tanggal_review)->translatedFormat('d M Y, H:i') . ' WIB',
+                        'dedup_key' => 'product|' . $normalizedHistTitle,
                     ]);
                 }
             }
@@ -1466,8 +1483,13 @@ class PimpinanRTPUController extends Controller
 
         return $logs
             ->sortByDesc('timestamp')
-            ->unique(fn ($item) => $item['type'] . '|' . $item['title'])
+            ->unique(fn ($item) => $item['dedup_key'] ?? Str::lower(trim((string) $item['title'])))
             ->take($limit)
+            ->map(function ($item) {
+                unset($item['dedup_key']);
+
+                return $item;
+            })
             ->values()
             ->all();
     }

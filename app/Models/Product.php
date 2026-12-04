@@ -178,4 +178,21 @@ class Product extends Model
 
         return 'https://www.youtube.com/watch?v=' . $videoId;
     }
+
+    /**
+     * Ringkasan kurasi teknis publik yang aman untuk portal pembeli (Publik, B2B, B2C).
+     * Tidak pernah menampilkan isi mentah `curation_notes` (HPP, margin, royalti, atau catatan revisi internal).
+     */
+    public function getPublicCurationSummaryAttribute(): string
+    {
+        $rawNotes = (string) ($this->curation_notes ?? '');
+
+        if (preg_match('/\b(SK-TARIF\/[A-Z0-9\/.-]+)/i', $rawNotes, $matches) === 1 && ! empty($matches[1])) {
+            $skNumber = trim($matches[1], " \t\n\r\0\x0B.,;:)");
+
+            return "Produk telah lolos kurasi teknis UPA-RTPU dan disahkan melalui SK Tarif resmi PNJ ({$skNumber}) untuk layanan komersialisasi BLU.";
+        }
+
+        return 'Telah lulus asesmen kesiapan teknologi dan kurasi mutu UPA-RTPU Politeknik Negeri Jakarta.';
+    }
 }

@@ -307,20 +307,18 @@
                     </div>
                 </div>
 
-                {{-- Catatan Kurasi Teknis UPA-RTPU PNJ --}}
-                @if ($product->curation_notes)
-                    <div class="flex items-start gap-3 rounded-lg border border-[#00877A]/20 bg-[#E6F4F2]/60 p-3.5 text-xs">
-                        <svg width="16" height="16" class="mt-0.5 h-4 w-4 shrink-0 text-[#00877A]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <circle cx="12" cy="12" r="10"></circle>
-                            <line x1="12" y1="16" x2="12" y2="12"></line>
-                            <line x1="12" y1="8" x2="12.01" y2="8"></line>
-                        </svg>
-                        <div>
-                            <p class="font-bold text-[#006E63]">Catatan Kurasi Teknis UPA-RTPU PNJ</p>
-                            <p class="mt-0.5 leading-relaxed text-slate-600">{{ $product->curation_notes }}</p>
-                        </div>
+                {{-- Catatan Kurasi Teknis UPA-RTPU PNJ (Ringkasan Publik Aman) --}}
+                <div class="flex items-start gap-3 rounded-lg border border-[#00877A]/20 bg-[#E6F4F2]/60 p-3.5 text-xs">
+                    <svg width="16" height="16" class="mt-0.5 h-4 w-4 shrink-0 text-[#00877A]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <line x1="12" y1="16" x2="12" y2="12"></line>
+                        <line x1="12" y1="8" x2="12.01" y2="8"></line>
+                    </svg>
+                    <div>
+                        <p class="font-bold text-[#006E63]">Catatan Kurasi Teknis UPA-RTPU PNJ</p>
+                        <p class="mt-0.5 leading-relaxed text-slate-600">{{ $product->public_curation_summary }}</p>
                     </div>
-                @endif
+                </div>
             </div>
 
             {{-- Kanan (5 Kolom): Panel Kalkulator Komersial & Pajak B2B + CTA --}}

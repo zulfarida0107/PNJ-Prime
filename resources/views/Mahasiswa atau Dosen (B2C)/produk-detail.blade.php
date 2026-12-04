@@ -109,12 +109,10 @@
                 <p class="mt-2 text-xs leading-relaxed text-slate-600">
                     {{ $product->description ?: 'Produk riset terapan dan layanan laboratorium resmi Politeknik Negeri Jakarta di bawah tata kelola UPA-RTPU.' }}
                 </p>
-                @if ($product->curation_notes)
-                    <div class="mt-3 rounded-lg border border-[#00877A]/20 bg-[#00877A]/5 p-3">
-                        <p class="text-[11px] font-bold text-[#00877A]">Catatan Operasional RTPU</p>
-                        <p class="mt-0.5 text-xs text-slate-600">{{ $product->curation_notes }}</p>
-                    </div>
-                @endif
+                <div class="mt-3 rounded-lg border border-[#00877A]/20 bg-[#00877A]/5 p-3">
+                    <p class="text-[11px] font-bold text-[#00877A]">Catatan Operasional RTPU</p>
+                    <p class="mt-0.5 text-xs text-slate-600">{{ $product->public_curation_summary }}</p>
+                </div>
             </div>
         </div>
 
