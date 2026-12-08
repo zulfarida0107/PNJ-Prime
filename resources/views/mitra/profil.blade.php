@@ -508,6 +508,50 @@
             </div>
         </div>
     </section>
+
+    {{-- ===================================================================== --}}
+    {{-- PRIVASI DATA & PENGHAPUSAN DATA PRIBADI (UU PDP — ADDITIVE)           --}}
+    {{-- ===================================================================== --}}
+    @php
+        $b2bPendingPdp = ($mitra && ($mitra->id ?? 0) > 0 && \Illuminate\Support\Facades\Schema::hasTable('data_deletion_requests'))
+            ? \App\Models\DataDeletionRequest::where('user_id', $mitra->id)->where('status', 'pending')->exists()
+            : false;
+    @endphp
+    <section id="b2b-privacy-pdp-card"
+             data-search-item
+             data-search-text="privasi data uu pdp penghapusan data pribadi ktp npwp nib akta anonimisasi"
+             class="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-sky-200/80 bg-gradient-to-r from-sky-50/60 via-white to-white p-4">
+        <div class="flex items-start gap-3 max-w-2xl">
+            <span class="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-sky-200 bg-sky-50 text-sky-700">
+                <svg width="18" height="18" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+                    <path d="m9 12 2 2 4-4"/>
+                </svg>
+            </span>
+            <div>
+                <div class="flex flex-wrap items-center gap-2">
+                    <h3 class="text-xs font-bold text-slate-900">Privasi Data (UU PDP) &amp; Penghapusan Data Pribadi</h3>
+                    @if ($b2bPendingPdp)
+                        <span class="inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                            Menunggu Verifikasi Admin RTPU
+                        </span>
+                    @endif
+                </div>
+                <p class="mt-1 text-[11px] leading-relaxed text-slate-500">
+                    Lihat transparansi pengelolaan data pribadi &amp; dokumen KYC (KTP, NPWP, NIB, Akta) sesuai <strong class="text-slate-700">UU No. 27 Tahun 2022</strong> atau ajukan permohonan penghapusan/anonimisasi data akun mitra Anda.
+                </p>
+            </div>
+        </div>
+
+        <a href="{{ route('b2b.privasi.index') }}"
+           id="b2b-open-privacy-pdp-link"
+           class="inline-flex items-center gap-1.5 rounded-lg border border-sky-300 bg-white px-3.5 py-2 text-xs font-semibold text-sky-800 transition-colors hover:bg-sky-50 active:scale-[0.98]">
+            <span>Privasi Data (UU PDP)</span>
+            <svg width="14" height="14" class="h-3.5 w-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+                <path d="m9 18 6-6-6-6"/>
+            </svg>
+        </a>
+    </section>
 </div>
 @endsection
 

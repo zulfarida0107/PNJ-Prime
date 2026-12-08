@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\DataPrivacyController;
 use App\Http\Controllers\MahasiswaB2CController;
 use Illuminate\Support\Facades\Route;
 
@@ -59,4 +60,9 @@ Route::middleware(['auth'])
         // Pengaturan Akun SSO
         Route::get('/pengaturan', [MahasiswaB2CController::class, 'settings'])->name('pengaturan');
         Route::put('/pengaturan', [MahasiswaB2CController::class, 'updateSettings'])->name('pengaturan.update');
+
+        // Privasi Data & Penghapusan Data Pribadi (UU PDP / UU No. 27 Tahun 2022)
+        Route::get('/privasi-data', [DataPrivacyController::class, 'index'])->name('privasi.index');
+        Route::post('/privasi-data', [DataPrivacyController::class, 'store'])->name('privasi.store');
+        Route::delete('/privasi-data/{deletionRequest}', [DataPrivacyController::class, 'cancel'])->name('privasi.cancel');
     });

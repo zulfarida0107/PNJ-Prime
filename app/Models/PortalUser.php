@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
@@ -13,7 +14,7 @@ use Illuminate\Notifications\Notifiable;
  */
 class PortalUser extends Authenticatable
 {
-    use HasFactory, Notifiable;
+    use HasFactory, Notifiable, SoftDeletes;
 
     protected $table = 'users';
 
@@ -30,6 +31,7 @@ class PortalUser extends Authenticatable
         'nib',
         'npwp',
         'kyc_status',
+        'anonymized_at',
     ];
 
     protected $hidden = [
@@ -41,6 +43,8 @@ class PortalUser extends Authenticatable
     {
         return [
             'email_verified_at' => 'datetime',
+            'anonymized_at' => 'datetime',
+            'deleted_at' => 'datetime',
             'password' => 'hashed',
         ];
     }
@@ -53,5 +57,10 @@ class PortalUser extends Authenticatable
     public function orders(): HasMany
     {
         return $this->hasMany(Order::class, 'user_id');
+    }
+
+    public function dataDeletionRequests(): HasMany
+    {
+        return $this->hasMany(DataDeletionRequest::class, 'user_id');
     }
 }

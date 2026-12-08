@@ -56,7 +56,7 @@ class Product extends Model
 
     public function submitter(): BelongsTo
     {
-        return $this->belongsTo(PortalUser::class, 'submitted_by');
+        return $this->belongsTo(PortalUser::class, 'submitted_by')->withTrashed();
     }
 
     public function orderItems(): HasMany

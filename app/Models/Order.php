@@ -34,7 +34,7 @@ class Order extends Model
 
     public function user(): BelongsTo
     {
-        return $this->belongsTo(PortalUser::class, 'user_id');
+        return $this->belongsTo(PortalUser::class, 'user_id')->withTrashed();
     }
 
     public function items(): HasMany

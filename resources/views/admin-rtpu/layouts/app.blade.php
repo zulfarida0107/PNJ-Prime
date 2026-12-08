@@ -160,7 +160,13 @@
                     $isValidasiMitra = request()->routeIs('admin.rtpu.validasi-mitra*');
                     $isPusatPesan = request()->routeIs('admin.rtpu.pusat-pesan*');
                     $isMasterData = request()->routeIs('admin.rtpu.master-data*');
+                    $isPrivasiData = request()->routeIs('admin.rtpu.privasi-data*');
                     $isPengaturan = request()->routeIs('admin.rtpu.pengaturan*');
+                    $resolvedPendingPrivacyCount = isset($pendingPrivacyCount)
+                        ? (int) $pendingPrivacyCount
+                        : (\Illuminate\Support\Facades\Schema::hasTable('data_deletion_requests')
+                            ? \App\Models\DataDeletionRequest::where('status', 'pending')->count()
+                            : 0);
                 @endphp
 
                 <nav class="px-3 pt-4 pb-3 space-y-1 text-[13px] overflow-y-auto flex-1">
@@ -347,7 +353,29 @@
                         </span>
                     </a>
 
-                    {{-- 9. Pengaturan Admin (Batch 2B — Aktif) --}}
+                    {{-- 9. Privasi Data (UU PDP) --}}
+                    <a href="{{ route('admin.rtpu.privasi-data') }}"
+                       class="sidebar-nav-item has-tooltip relative flex items-center justify-between px-3 py-2.5 rounded-lg transition-all duration-150 active:scale-[0.98] {{ $isPrivasiData ? 'bg-[#00A88F] text-white font-semibold shadow-sm' : 'font-medium text-slate-300 hover:bg-slate-800/80 hover:text-white' }}">
+                        <span class="flex items-center gap-3 min-w-0">
+                            <svg width="16" height="16" class="w-4 h-4 shrink-0 {{ $isPrivasiData ? 'text-white' : 'text-slate-400' }}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path>
+                                <rect x="9" y="10" width="6" height="5" rx="1"></rect>
+                                <path d="M10 10V8a2 2 0 1 1 4 0v2"></path>
+                            </svg>
+                            <span class="sidebar-label truncate">Privasi Data (UU PDP)</span>
+                        </span>
+                        @if ($resolvedPendingPrivacyCount > 0)
+                            <span class="sidebar-badge-full shrink-0 tabular-nums min-w-[20px] h-5 px-1.5 rounded-full text-[10.5px] font-bold inline-flex items-center justify-center {{ $isPrivasiData ? 'bg-white/20 text-white' : 'bg-rose-500 text-white' }}">
+                                {{ $resolvedPendingPrivacyCount }}
+                            </span>
+                            <span class="sidebar-badge-dot absolute top-1.5 right-3 w-2 h-2 rounded-full bg-rose-500 ring-2 ring-[#0F172A]"></span>
+                        @endif
+                        <span class="sidebar-tooltip absolute left-[calc(100%+12px)] top-1/2 -translate-y-1/2 px-2.5 py-1.5 rounded-md bg-slate-900 border border-slate-700 text-white text-[11px] font-semibold whitespace-nowrap shadow-lg z-50">
+                            Privasi Data (UU PDP){{ $resolvedPendingPrivacyCount > 0 ? ' (' . $resolvedPendingPrivacyCount . ')' : '' }}
+                        </span>
+                    </a>
+
+                    {{-- 10. Pengaturan Admin (Batch 2B — Aktif) --}}
                     <a href="{{ route('admin.rtpu.pengaturan') }}"
                        class="sidebar-nav-item has-tooltip relative flex items-center justify-between px-3 py-2.5 rounded-lg transition-all duration-150 active:scale-[0.98] {{ $isPengaturan ? 'bg-[#00A88F] text-white font-semibold shadow-sm' : 'font-medium text-slate-300 hover:bg-slate-800/80 hover:text-white' }}">
                         <span class="flex items-center gap-3 min-w-0">
@@ -411,6 +439,7 @@
                             request()->routeIs('admin.rtpu.validasi-mitra*') => route('admin.rtpu.validasi-mitra'),
                             request()->routeIs('admin.rtpu.pusat-pesan*') => route('admin.rtpu.pusat-pesan'),
                             request()->routeIs('admin.rtpu.master-data*') => route('admin.rtpu.master-data'),
+                            request()->routeIs('admin.rtpu.privasi-data*') => route('admin.rtpu.privasi-data'),
                             request()->routeIs('admin.rtpu.pengaturan*') => route('admin.rtpu.pengaturan'),
                             default => route('admin.rtpu.dashboard'),
                         };

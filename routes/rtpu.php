@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\AdminRTPUController;
+use App\Http\Controllers\AdminRTPUDataPrivacyController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -98,4 +99,9 @@ Route::middleware(['auth'])
         Route::post('/pengaturan/blu', [AdminRTPUController::class, 'updateBluConfig'])->name('pengaturan.blu');
         Route::post('/pengaturan/users', [AdminRTPUController::class, 'storeStaffUser'])->name('pengaturan.users.store');
         Route::post('/pengaturan/users/{user}/toggle-status', [AdminRTPUController::class, 'toggleStaffStatus'])->name('pengaturan.users.toggle-status');
+
+        // 13. Privasi Data & Penghapusan Data Pribadi (UU PDP / UU No. 27 Tahun 2022)
+        Route::get('/privasi-data', [AdminRTPUDataPrivacyController::class, 'index'])->name('privasi-data');
+        Route::post('/privasi-data/{deletionRequest}/approve', [AdminRTPUDataPrivacyController::class, 'approve'])->name('privasi-data.approve');
+        Route::post('/privasi-data/{deletionRequest}/reject', [AdminRTPUDataPrivacyController::class, 'reject'])->name('privasi-data.reject');
     });

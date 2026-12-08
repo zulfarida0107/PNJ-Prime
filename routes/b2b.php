@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\DataPrivacyController;
 use App\Http\Controllers\MitraB2BController;
 use Illuminate\Support\Facades\Route;
 
@@ -65,4 +66,9 @@ Route::middleware(['auth'])
         Route::get('/pengaturan', [MitraB2BController::class, 'profil'])->name('pengaturan');
         Route::patch('/pengaturan', [MitraB2BController::class, 'updateProfil'])->name('pengaturan.update');
         Route::patch('/pengaturan/password', [MitraB2BController::class, 'updatePassword'])->name('pengaturan.password');
+
+        // Privasi Data & Penghapusan Data Pribadi (UU PDP / UU No. 27 Tahun 2022)
+        Route::get('/privasi-data', [DataPrivacyController::class, 'index'])->name('privasi.index');
+        Route::post('/privasi-data', [DataPrivacyController::class, 'store'])->name('privasi.store');
+        Route::delete('/privasi-data/{deletionRequest}', [DataPrivacyController::class, 'cancel'])->name('privasi.cancel');
     });
