@@ -53,7 +53,7 @@ class Pesanan extends Model
 
     public function pembeli(): BelongsTo
     {
-        return $this->belongsTo(User::class, 'id_user_pembeli', 'id_pengguna');
+        return $this->belongsTo(User::class, 'id_user_pembeli', 'id_pengguna')->withTrashed();
     }
 
     public function mitra(): BelongsTo
