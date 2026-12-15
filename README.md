@@ -35,7 +35,7 @@ Platform *E-Commerce* Komersialisasi Produk Riset & Reservasi Fasilitas Laborato
 
 ## Tentang Proyek
 
-**PNJ PRIME** dikembangkan sebagai proyek **Project-Based Learning (PBL) Semester 5 — Kelompok 2 (Kelas TI5A)**, Jurusan Teknik Informatika dan Komputer, Politeknik Negeri Jakarta, bermitra dengan **UPA-RTPU PNJ**.
+**PNJ PRIME** dikembangkan sebagai proyek **Project-Based Learning (PBL) Semester 5 — Kelompok 2 (Kelas TI CCIT 5A)**, Jurusan Teknik Informatika dan Komputer, Politeknik Negeri Jakarta, bermitra dengan **UPA-RTPU PNJ**.
 
 Sebelumnya, website eksisting UPA-RTPU hanya berfungsi sebagai katalog informasi pasif, proses kurasi produk riset dari P3M masih manual, verifikasi mitra industri B2B memakan waktu, penjadwalan 6 fasilitas laboratorium rawan bentrok (*double booking*), serta pencatatan administrasi dan perpajakan Badan Layanan Umum (BLU) belum terpusat.
 
